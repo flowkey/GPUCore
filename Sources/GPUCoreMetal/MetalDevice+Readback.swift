@@ -32,6 +32,7 @@ extension MetalDevice {
 
         let commandBuffer = commitTransfers()
         commandBuffer?.waitUntilCompleted()
+        isDeviceLost = isDeviceLost || commandBuffer?.status == .error
         waitUntilIdle()
         guard commandBuffer?.status == .completed else {
             return nil
