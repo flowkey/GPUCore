@@ -28,6 +28,12 @@ public final class MetalDevice: GPUDevice {
     /// Set once a frame's or a transfer's command buffer has failed. Every later frame then throws `deviceLost`.
     var isDeviceLost = false
 
+    /// Whether `readPixels`' transfer command buffer has failed.
+    ///
+    /// The device always asks Metal, so `commandBufferHasFailed` has a default. Only tests pass other values, because
+    /// Metal offers no way to make a command buffer fail on demand.
+    var commandBufferHasFailed: (_ commandBuffer: any MTLCommandBuffer) -> Bool = { $0.status == .error }
+
     /// The frames the CPU may record ahead of the GPU.
     static let frameSlotCount = 2
 
