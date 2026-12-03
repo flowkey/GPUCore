@@ -135,4 +135,24 @@ final class WebGPUMipmapper {
         return color
     }
 }
+
+extension WebGPUDevice {
+    /// Draws the levels in a command buffer of its own, submitted at once so it runs in call order.
+    public func generateMipmaps(of texture: WebGPUTexture) {
+        if texture.mipLevelCount <= 1 || !texture.isSampled {
+            return
+        }
+
+        if mipmapper == nil {
+            mipmapper = WebGPUMipmapper(device: device)
+        }
+
+        guard let mipmapper, let encoder = wgpuDeviceCreateCommandEncoder(device, nil) else {
+            return
+        }
+
+        mipmapper.encodeMipmaps(of: texture, into: encoder)
+        submit(encoder)
+    }
+}
 #endif

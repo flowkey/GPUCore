@@ -37,27 +37,26 @@ extension WebGPUDevice {
     /// Makes bind group 1, with texture n at binding 2n and its sampler at 2n + 1.
     ///
     /// A slot with a fixed sampler samples every binding with it. A slot without one takes the binding's sampler.
-    /// Nothing is bound unless there is a binding for every slot, every texture is sampled and every slot has a
-    /// sampler, and draws are skipped until there is.
+    /// Bindings beyond the pipeline's slots are ignored. Nothing is bound unless every slot has a sampler and a
+    /// sampled texture other than the pass's target, and draws are skipped until there is.
     public func setTextures(_ textureBindings: [GPUTextureBinding<WebGPUTexture, WebGPUSampler>]) {
         frame?.pass?.boundTextureSlotCount = 0
-        guard
-            let pass = frame?.pass,
-            let pipeline = pass.pipeline,
-            let layout = pipeline.textureLayout,
-            textureBindings.count == pipeline.fixedSamplers.count,
-            textureBindings.allSatisfy({ $0.texture.isSampled })
-        else {
+        guard let pass = frame?.pass, let pipeline = pass.pipeline, let layout = pipeline.textureLayout else {
             return
         }
 
-        let samplers = zip(textureBindings, pipeline.fixedSamplers).compactMap { $1 ?? $0.sampler }
-        if samplers.count < textureBindings.count {
+        let bindingsInSlots = textureBindings.prefix(pipeline.fixedSamplers.count)
+        let samplers = zip(bindingsInSlots, pipeline.fixedSamplers).compactMap { $1 ?? $0.sampler }
+        let texturesCanBeSampled = bindingsInSlots.allSatisfy {
+            $0.texture.isSampled && $0.texture !== pass.targetTexture
+        }
+
+        if samplers.count < pipeline.fixedSamplers.count || !texturesCanBeSampled {
             return
         }
 
         let bindings = samplers.indices.flatMap { slot in
-            Self.slotBindings(slot: slot, view: textureBindings[slot].texture.view, sampler: samplers[slot].sampler)
+            Self.slotBindings(slot: slot, view: bindingsInSlots[slot].texture.view, sampler: samplers[slot].sampler)
         }
 
         guard let bindGroup = CWebGPUCreateBindGroup(device, layout, bindings.count, bindings) else {

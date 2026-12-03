@@ -18,6 +18,9 @@ struct WebGPUPass {
     /// The pixels the pass draws into, which scissors are clipped to.
     var area: GPUPixelRectangle
     var attachmentFormats: WebGPUAttachmentFormats
+    /// The texture the pass draws into, which its draws can't sample. Nil for a drawable.
+    let targetTexture: WebGPUTexture?
+
     /// Nil until a pipeline that fits the pass's attachments is set.
     var pipeline: WebGPUPipeline?
     /// Per vertex buffer slot, the bytes from the bound offset to the buffer's end. Nil for a slot without a buffer.
@@ -25,10 +28,16 @@ struct WebGPUPass {
     /// The texture slots of the bind group set since the pipeline, 0 while there is none.
     var boundTextureSlotCount = 0
 
-    init(encoder: WGPURenderPassEncoder, area: GPUPixelRectangle, attachmentFormats: WebGPUAttachmentFormats) {
+    init(
+        encoder: WGPURenderPassEncoder,
+        area: GPUPixelRectangle,
+        attachmentFormats: WebGPUAttachmentFormats,
+        targetTexture: WebGPUTexture?
+    ) {
         self.encoder = encoder
         self.area = area
         self.attachmentFormats = attachmentFormats
+        self.targetTexture = targetTexture
     }
 }
 
@@ -49,8 +58,9 @@ extension WebGPUDevice {
 
     /// Throws `invalidUse` when an attachment doesn't fit the target.
     ///
-    /// A texture target is a single-sampled render target. A multisampled color has 4 samples and the target's size
-    /// and format. A stencil is `stencil8`, of the target's size, with as many samples as the color it draws with.
+    /// A texture target is a single-sampled color texture that is both sampled and a render target. A multisampled
+    /// color has 4 samples and the target's size and format. A stencil is `stencil8`, of the target's size, with as
+    /// many samples as the color it draws with.
     public func beginPass(_ pass: GPURenderPass<WebGPUTexture, WebGPUDrawable>) throws(GPUError) {
         let (targetView, targetSize, targetFormat) = Self.attachment(of: pass.target)
         let colorSampleCount = pass.multisampledColor == nil ? 1 : 4
@@ -92,7 +102,17 @@ extension WebGPUDevice {
             hasStencil: pass.stencil != nil
         )
 
-        frame?.pass = WebGPUPass(encoder: passEncoder, area: area, attachmentFormats: attachmentFormats)
+        let targetTexture: WebGPUTexture? = switch pass.target {
+        case .texture(let texture): texture
+        case .drawable: nil
+        }
+
+        frame?.pass = WebGPUPass(
+            encoder: passEncoder,
+            area: area,
+            attachmentFormats: attachmentFormats,
+            targetTexture: targetTexture
+        )
 
         setViewport(wholeTarget)
         setScissor(area)

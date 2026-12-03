@@ -17,20 +17,29 @@ extension WebGPUDevice {
     static func vertexLayouts(
         _ layouts: [GPUVertexBufferLayout]
     ) -> (strides: [UInt64], attributes: [WGPUVertexAttribute])? {
-        let attributes = layouts.flatMap { layout in layout.attributes.map { (attribute: $0, stride: layout.stride) } }
-        let webGPUAttributes = attributes.compactMap { attribute($0.attribute, stride: $0.stride) }
         let strides = layouts.compactMap { stride($0) }
-        let locations = Set(attributes.map { $0.attribute.location })
+        if strides.count < layouts.count {
+            return nil
+        }
+
+        let attributeLists = layouts.compactMap { webGPUAttributes(of: $0) }
+        let attributes = attributeLists.flatMap { $0 }
+        let locations = Set(attributes.map { $0.shaderLocation })
         guard
-            strides.count == layouts.count,
-            webGPUAttributes.count == attributes.count,
+            attributeLists.count == layouts.count,
             attributes.count <= maximumVertexAttributeCount,
             locations.count == attributes.count
         else {
             return nil
         }
 
-        return (strides, webGPUAttributes)
+        return (strides, attributes)
+    }
+
+    /// The attributes of `layout`, whose stride is valid. Nil when WebGPU refuses one of them.
+    private static func webGPUAttributes(of layout: GPUVertexBufferLayout) -> [WGPUVertexAttribute]? {
+        let attributes = layout.attributes.compactMap { attribute($0, stride: layout.stride) }
+        return attributes.count == layout.attributes.count ? attributes : nil
     }
 
     /// Nil for a stride that isn't a multiple of 4 from 4 to 2048.

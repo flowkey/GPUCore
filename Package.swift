@@ -20,6 +20,29 @@ let embeddedTargets: [Target] = [
     .target(name: "GPUCoreWebGPU", dependencies: ["GPUCore", "CWebGPU"], swiftSettings: swiftSettings),
 ]
 
+/// Whether to build the WebGPU device tests, a wasm module that `Tests/GPUCoreWebGPUTests/run.sh` runs in a browser.
+///
+/// `run.sh` sets `GPUCORE_BROWSER_TESTS=1` together with `GPUCORE_EMBEDDED=1`.
+let buildsBrowserTests = isEmbedded && Context.environment["GPUCORE_BROWSER_TESTS"] == "1"
+
+let browserTestTargets: [Target] = [
+    // A reactor module, whose WebGPU calls are left undefined for the page's bridge to provide.
+    .executableTarget(
+        name: "GPUCoreWebGPUTests",
+        dependencies: ["GPUCore", "GPUCoreWebGPU", "CWebGPU"],
+        path: "Tests/GPUCoreWebGPUTests",
+        exclude: ["Browser", "run.sh"],
+        swiftSettings: swiftSettings + [.enableExperimentalFeature("Extern")],
+        linkerSettings: [
+            .unsafeFlags([
+                "-Xclang-linker", "-mexec-model=reactor",
+                "-Xlinker", "--allow-undefined",
+                "-Xlinker", "--export-table",
+            ]),
+        ]
+    ),
+]
+
 let runtimeTargets: [Target] = [
     // Empty on platforms without Metal.
     .target(
@@ -64,10 +87,12 @@ let runtimeProducts: [Product] = [
     .plugin(name: "CompileShaders", targets: ["CompileShaders"]),
 ]
 
+let embeddedBuildTargets = buildsBrowserTests ? embeddedTargets + browserTestTargets : embeddedTargets
+
 let package = Package(
     name: "GPUCore",
     platforms: isEmbedded ? [.macOS(.v14), .iOS(.v18)] : [.macOS(.v13), .iOS(.v15)],
     products: isEmbedded ? embeddedProducts : embeddedProducts + runtimeProducts,
-    targets: isEmbedded ? embeddedTargets : embeddedTargets + runtimeTargets,
+    targets: isEmbedded ? embeddedBuildTargets : embeddedTargets + runtimeTargets,
     swiftLanguageModes: [.v6]
 )
