@@ -17,16 +17,22 @@ enum VulkanFaults {
         var waitForFences: PFN_vkWaitForFences?
         var queueSubmit: PFN_vkQueueSubmit?
         var resetCommandPool: PFN_vkResetCommandPool?
+
         var pipelineBarrier: PFN_vkCmdPipelineBarrier?
         var createRenderPass: PFN_vkCreateRenderPass?
+        var draw: PFN_vkCmdDraw?
+        var setViewport: PFN_vkCmdSetViewport?
 
         var waitResults: [VkResult] = []
         var submitResults: [VkResult] = []
 
         var submissions: [Submission] = []
         var poolResetCount = 0
+
         var memoryBarrierDestinations: [(stages: UInt32, access: UInt32)] = []
         var multisampledLoadOperations: [VkAttachmentLoadOp] = []
+        var drawCount = 0
+        var viewports: [VkViewport] = []
     }
 
     static let state = Mutex(State())
@@ -38,15 +44,21 @@ enum VulkanFaults {
             state.waitForFences = functions.vkWaitForFences
             state.queueSubmit = functions.vkQueueSubmit
             state.resetCommandPool = functions.vkResetCommandPool
+
             state.pipelineBarrier = functions.vkCmdPipelineBarrier
             state.createRenderPass = functions.vkCreateRenderPass
+            state.draw = functions.vkCmdDraw
+            state.setViewport = functions.vkCmdSetViewport
         }
 
         functions.vkWaitForFences = waitForFences
         functions.vkQueueSubmit = queueSubmit
         functions.vkResetCommandPool = resetCommandPool
+
         functions.vkCmdPipelineBarrier = pipelineBarrier
         functions.vkCreateRenderPass = createRenderPass
+        functions.vkCmdDraw = draw
+        functions.vkCmdSetViewport = setViewport
     }
 
     /// Returns the next injected wait result instead of waiting.
@@ -128,6 +140,26 @@ enum VulkanFaults {
         }
 
         return driverCreate?(device, description, allocator, renderPass) ?? VK_ERROR_INITIALIZATION_FAILED
+    }
+
+    private static let draw: PFN_vkCmdDraw = { commandBuffer, vertexCount, instanceCount, firstVertex, firstInstance in
+        let driverDraw = state.withLock { state in
+            state.drawCount &+= 1
+            return state.draw
+        }
+
+        driverDraw?(commandBuffer, vertexCount, instanceCount, firstVertex, firstInstance)
+    }
+
+    private static let setViewport: PFN_vkCmdSetViewport = {
+        commandBuffer, firstViewport, viewportCount, viewportPointer in
+        let viewports = UnsafeBufferPointer(start: viewportPointer, count: Int(clamping: viewportCount))
+        let driverSetViewport = state.withLock { state in
+            state.viewports.append(contentsOf: viewports)
+            return state.setViewport
+        }
+
+        driverSetViewport?(commandBuffer, firstViewport, viewportCount, viewportPointer)
     }
 }
 #endif
