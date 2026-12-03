@@ -30,6 +30,23 @@ extension MetalDeviceTests {
         }
     }
 
+    @Test func anAttributeReachingPastItsStrideIsRefused() throws {
+        let fixture = try #require(Fixture())
+        let position = GPUVertexAttribute(location: 0, format: .float32x4, offset: 8)
+        let layout = GPUVertexBufferLayout(stride: 8, stepsPerInstance: false, attributes: [position])
+        let pipeline = fixture.makePipeline(
+            vertexFunction: "positioned",
+            fragmentFunction: "uniformColor",
+            vertexBuffers: [layout],
+            textureSlots: [],
+            colorOutput: .replace,
+            sampleCount: 1,
+            stencil: nil
+        )
+
+        #expect(pipeline == nil)
+    }
+
     @Test func theStencilKeepsDrawsToWhereEarlierDrawsMarkedIt() throws {
         let fixture = try #require(Fixture())
         let device = fixture.device
