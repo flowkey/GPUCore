@@ -84,17 +84,22 @@ extension VulkanDevice {
     /// Binds `bindings` as set 0, each a combined image sampler at the binding of its slot.
     ///
     /// A binding without a sampler takes its slot's fixed sampler, which the set layout already holds. Bindings beyond
-    /// the pipeline's slots are ignored. Nothing is bound unless every slot has a binding that fits it.
+    /// the pipeline's slots are ignored. A refused call unbinds the textures before it, and nothing is bound unless
+    /// every slot has a binding that fits it, of a texture other than the pass's target.
     public func setTextures(_ bindings: [GPUTextureBinding<VulkanTexture, VulkanSampler>]) {
-        guard let slot = passSlot, let pipeline = frame?.pass?.pipeline else {
+        guard let slot = passSlot, let pass = frame?.pass, let pipeline = pass.pipeline else {
             return
         }
 
+        frame?.pass?.texturesAreBound = false
+
         let bindingsInSlots = bindings.prefix(pipeline.textureSlotCount)
         let slotsFit = zip(bindingsInSlots, pipeline.fixedSamplers).allSatisfy { Self.slotFits($0, fixedSampler: $1) }
+        let targetIsUnbound = bindingsInSlots.allSatisfy { $0.texture !== pass.targetTexture }
         guard
             bindingsInSlots.count == pipeline.textureSlotCount,
             slotsFit,
+            targetIsUnbound,
             let descriptorSet = slot.allocateDescriptorSet(layout: pipeline.textureSetLayout)
         else {
             return
@@ -131,7 +136,6 @@ extension VulkanDevice {
 
         slot.retained.append(contentsOf: bindingsInSlots.map { $0.texture })
         slot.retained.append(contentsOf: bindingsInSlots.compactMap { $0.sampler })
-        frame?.pass?.textureBindings = bindings
         frame?.pass?.texturesAreBound = true
     }
 

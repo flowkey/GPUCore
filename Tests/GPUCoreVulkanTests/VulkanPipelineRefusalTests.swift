@@ -39,7 +39,8 @@ import Testing
         test.finish()
     }
 
-    /// Each slot needs one binding, with a sampler, of a texture shaders can sample.
+    /// Each slot needs a binding, with a sampler, of a texture shaders can sample other than the pass's target. A
+    /// refused call also unbinds the textures bound before it.
     @Test func bindingsThatDontFitTheSlotsAreRefused() throws {
         let test = try VulkanTestDevice(surfaces: false)
         let pipeline = try test.makeCopyPipeline(on: test.device, fixedSampler: nil)
@@ -56,17 +57,21 @@ import Testing
         let nearest = GPUSamplerDescriptor(filtersLinearly: false, filtersMipmapsLinearly: false)
         let sampler = try #require(test.device.makeSampler(nearest))
 
-        try test.device.beginFrame()
-        try test.device.beginPass(VulkanTestDevice.pass(into: target, clearColor: nil, area: nil))
-        test.device.setPipeline(pipeline)
-
+        let fittingBindings = [GPUTextureBinding(texture: image, sampler: sampler)]
         let refusedBindings: [[GPUTextureBinding<VulkanTexture, VulkanSampler>]] = [
             [],
             [GPUTextureBinding(texture: image, sampler: nil)],
             [GPUTextureBinding(texture: attachment, sampler: sampler)],
+            [GPUTextureBinding(texture: target, sampler: sampler)],
         ]
 
+        try test.device.beginFrame()
+        try test.device.beginPass(VulkanTestDevice.pass(into: target, clearColor: nil, area: nil))
+        test.device.setPipeline(pipeline)
         for bindings in refusedBindings {
+            test.device.setTextures(fittingBindings)
+            #expect(test.device.frame?.pass?.texturesAreBound == true)
+
             test.device.setTextures(bindings)
             #expect(test.device.frame?.pass?.texturesAreBound == false)
         }
@@ -106,40 +111,47 @@ import Testing
         test.finish()
     }
 
-    /// A pipeline draws only in passes of its color format, sample count and stencil.
+    /// A pipeline draws only in passes of its color format, sample count and stencil. A refused one unbinds the
+    /// pipeline before it, so the draws after it are skipped and the target keeps the last color that was drawn.
     @Test func aPipelineForAnotherPassIsRefused() throws {
         let test = try VulkanTestDevice(surfaces: false)
         let target = try test.makeColorTarget(width: 2, height: 2)
-        let multisampled = try test.makeFillPipeline(
+        let triangle = try test.makeTriangle(above: -1)
+        let fitting = try test.makeFillPipeline(
             colorFormat: .rgba8Unorm,
-            sampleCount: 4,
-            colorOutput: .replace,
-            stencil: nil
-        )
-
-        let otherFormat = try test.makeFillPipeline(
-            colorFormat: .bgra8Unorm,
             sampleCount: 1,
             colorOutput: .replace,
             stencil: nil
         )
 
+        let refusedPipelines = try [(GPUTextureFormat.rgba8Unorm, 4), (.bgra8Unorm, 1)].map { format, sampleCount in
+            try test.makeFillPipeline(
+                colorFormat: format,
+                sampleCount: sampleCount,
+                colorOutput: .replace,
+                stencil: nil
+            )
+        }
+
+        let blue = GPUColor(red: 0, green: 0, blue: 1, alpha: 1)
         try test.device.beginFrame()
-        try test.device.beginPass(VulkanTestDevice.pass(into: target, clearColor: nil, area: nil))
-        test.device.setPipeline(multisampled)
-        test.device.setPipeline(otherFormat)
-        #expect(test.device.frame?.pass?.pipeline == nil)
+        try test.device.beginPass(VulkanTestDevice.pass(into: target, clearColor: blue, area: nil))
+        for refused in refusedPipelines {
+            test.fill(triangle, with: fitting, color: [1, 0, 0, 1])
+            test.fill(triangle, with: refused, color: [0, 1, 0, 1])
+            #expect(test.device.frame?.pass?.pipeline == nil)
+        }
 
         test.device.endPass()
         try test.device.endFrame()
+        #expect(test.device.readPixels(of: target) == VulkanTestDevice.rows(VulkanTestDevice.red, count: 4))
         test.finish()
     }
 
-    /// Each pipeline has a set layout of its own, so switching pipelines binds the textures again.
-    @Test func aPipelineWithAnotherSetLayoutBindsTheTexturesAgain() throws {
+    /// Setting a pipeline unbinds the textures, as on Metal and WebGPU, so `setTextures` binds them for it.
+    @Test func aPipelineChangeUnbindsTheTextures() throws {
         let test = try VulkanTestDevice(surfaces: false)
-        let first = try test.makeCopyPipeline(on: test.device, fixedSampler: nil)
-        let second = try test.makeCopyPipeline(on: test.device, fixedSampler: nil)
+        let pipeline = try test.makeCopyPipeline(on: test.device, fixedSampler: nil)
         let target = try test.makeColorTarget(width: 2, height: 2)
         let image = try test.makeColorTarget(width: 2, height: 2)
         let nearest = GPUSamplerDescriptor(filtersLinearly: false, filtersMipmapsLinearly: false)
@@ -147,11 +159,12 @@ import Testing
 
         try test.device.beginFrame()
         try test.device.beginPass(VulkanTestDevice.pass(into: target, clearColor: nil, area: nil))
-        test.device.setPipeline(first)
+        test.device.setPipeline(pipeline)
         test.device.setTextures([GPUTextureBinding(texture: image, sampler: sampler)])
-        test.device.setPipeline(second)
         #expect(test.device.frame?.pass?.texturesAreBound == true)
-        test.drawTriangle()
+
+        test.device.setPipeline(pipeline)
+        #expect(test.device.frame?.pass?.texturesAreBound == false)
 
         test.device.endPass()
         try test.device.endFrame()

@@ -69,10 +69,11 @@ import Testing
         test.device.setTextures([GPUTextureBinding(texture: texture, sampler: plainSampler)])
         #expect(test.device.frame?.pass?.texturesAreBound == false)
 
-        // Switching pipelines rebinds the plain image, which the converting slot must refuse.
-        test.device.setTextures([GPUTextureBinding(texture: image, sampler: plainSampler)])
-        test.drawTriangle()
         test.device.setPipeline(converting)
+        test.device.setTextures([GPUTextureBinding(texture: texture, sampler: nil)])
+        #expect(test.device.frame?.pass?.texturesAreBound == true)
+
+        test.device.setTextures([GPUTextureBinding(texture: image, sampler: plainSampler)])
         #expect(test.device.frame?.pass?.texturesAreBound == false)
 
         test.device.endPass()

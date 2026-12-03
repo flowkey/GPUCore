@@ -127,8 +127,8 @@ import Testing
             quarterTurns: 0,
             area: area,
             renderPassKey: .forPipelines(format: VK_FORMAT_R8G8B8A8_UNORM, isMultisampled: false, hasStencil: false),
+            targetTexture: nil,
             pipeline: nil,
-            textureBindings: nil,
             texturesAreBound: false,
             boundByteCounts: [:]
         )
