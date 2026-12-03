@@ -41,7 +41,12 @@ let runtimeTargets: [Target] = [
     .executableTarget(name: "CompileShadersTool", path: "Tools/CompileShaders"),
     .testTarget(name: "GPUCoreTests", dependencies: ["GPUCore"]),
     .testTarget(name: "GPUCoreMetalTests", dependencies: ["GPUCore", "GPUCoreMetal"]),
-    .testTarget(name: "GPUCoreVulkanTests", dependencies: ["GPUCore", "GPUCoreVulkan", "CVulkan"]),
+    .testTarget(
+        name: "GPUCoreVulkanTests",
+        dependencies: ["GPUCore", "GPUCoreVulkan", "CVulkan"],
+        // The GLSL its SPIR-V tables were compiled from.
+        exclude: ["Shaders"]
+    ),
 ]
 
 let embeddedProducts: [Product] = [
