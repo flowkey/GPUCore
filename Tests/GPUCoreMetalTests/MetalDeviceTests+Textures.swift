@@ -1,6 +1,6 @@
 #if canImport(Metal)
 import GPUCore
-import GPUCoreMetal
+@testable import GPUCoreMetal
 import Metal
 import Testing
 
@@ -48,6 +48,27 @@ extension MetalDeviceTests {
         }
 
         #expect(device.readPixels(of: target) == Fixture.repeated([255, 0, 0, 255], count: 4))
+    }
+
+    /// A pass can't sample the texture it draws into, so that binding unbinds its slot.
+    @Test func aPassDoesntSampleItsOwnTarget() throws {
+        let fixture = try #require(Fixture())
+        let device = fixture.device
+        let image = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: .sampled))
+        let target = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
+        let pipeline = try #require(fixture.makeSampledPipeline(fixedSampler: nil))
+
+        let nearestDescriptor = GPUSamplerDescriptor(filtersLinearly: false, filtersMipmapsLinearly: false)
+        let nearest = try #require(device.makeSampler(nearestDescriptor))
+
+        try fixture.drawFrame(into: target, clearColor: Fixture.red, area: nil) {
+            device.setPipeline(pipeline)
+            device.setTextures([GPUTextureBinding(texture: image, sampler: nearest)])
+            #expect(device.frame?.pass?.boundTextureSlots == [0])
+
+            device.setTextures([GPUTextureBinding(texture: target, sampler: nearest)])
+            #expect(device.frame?.pass?.boundTextureSlots.isEmpty == true)
+        }
     }
 
     @Test func rowsArePaddedByWholePixelsOrDropped() throws {
