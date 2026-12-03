@@ -4,11 +4,17 @@ import GPUCoreWebGPU
 /// Writes, copies and uniforms, which run in call order before the passes of the next frame that ends.
 extension WebGPUDeviceTests {
     static let orderingTests = [
-        WebGPUDeviceTest(name: "aGrownBufferKeepsTheContentsCopiedIntoIt", record: aGrownBufferKeepsItsContents),
+        WebGPUDeviceTest(
+            name: "aGrownBufferKeepsTheContentsCopiedIntoIt",
+            record: aGrownBufferKeepsTheContentsCopiedIntoIt
+        ),
         WebGPUDeviceTest(name: "writesAndCopiesRunInCallOrder", record: writesAndCopiesRunInCallOrder),
         WebGPUDeviceTest(name: "aWriteDuringAFrameRunsBeforeItsPasses", record: aWriteDuringAFrameRunsBeforeItsPasses),
-        WebGPUDeviceTest(name: "consecutiveFramesKeepTheirOwnUniforms", record: consecutiveFramesKeepTheirUniforms),
-        WebGPUDeviceTest(name: "aFrameMayUseMoreUniformsThanOneBlockHolds", record: aFrameMayFillSeveralBlocks),
+        WebGPUDeviceTest(name: "consecutiveFramesKeepTheirOwnUniforms", record: consecutiveFramesKeepTheirOwnUniforms),
+        WebGPUDeviceTest(
+            name: "aFrameMayUseMoreUniformsThanOneBlockHolds",
+            record: aFrameMayUseMoreUniformsThanOneBlockHolds
+        ),
         WebGPUDeviceTest(name: "uniformsAfterTheGivenBytesReadAsZero", record: uniformsAfterTheGivenBytesReadAsZero),
     ]
 
@@ -29,7 +35,7 @@ extension WebGPUDeviceTests {
         }
     }
 
-    static func aGrownBufferKeepsItsContents(_ fixture: Fixture) throws(GPUError) -> () -> Void {
+    static func aGrownBufferKeepsTheContentsCopiedIntoIt(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let device = fixture.device
         let target = try fixture.requiredTarget(size: 2)
         let small = try fixture.makeVertexBuffer(Fixture.wholeTarget)
@@ -85,7 +91,7 @@ extension WebGPUDeviceTests {
     }
 
     /// The second frame's uniforms are written before it is submitted, after the first frame was.
-    static func consecutiveFramesKeepTheirUniforms(_ fixture: Fixture) throws(GPUError) -> () -> Void {
+    static func consecutiveFramesKeepTheirOwnUniforms(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let first = try fixture.requiredTarget(size: 2)
         let second = try fixture.requiredTarget(size: 2)
         let buffer = try fixture.makeVertexBuffer(Fixture.wholeTarget)
@@ -100,7 +106,7 @@ extension WebGPUDeviceTests {
     }
 
     /// 300 draws, more than the 256 slots of a uniform block, each in its own column color.
-    static func aFrameMayFillSeveralBlocks(_ fixture: Fixture) throws(GPUError) -> () -> Void {
+    static func aFrameMayUseMoreUniformsThanOneBlockHolds(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let device = fixture.device
         let target = try fixture.requiredTarget(size: 4)
         let pipeline = try fixture.requiredColorPipeline(colorOutput: .replace)

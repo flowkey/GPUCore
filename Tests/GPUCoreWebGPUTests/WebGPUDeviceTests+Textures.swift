@@ -5,16 +5,22 @@ import GPUCoreWebGPU
 /// Texture bindings and their samplers, pixel rows, and borrowed textures.
 extension WebGPUDeviceTests {
     static let textureTests = [
-        WebGPUDeviceTest(name: "aFixedSamplerWinsAndExtraBindingsAreIgnored", record: aFixedSamplerWins),
+        WebGPUDeviceTest(
+            name: "aFixedSamplerWinsAndExtraBindingsAreIgnored",
+            record: aFixedSamplerWinsAndExtraBindingsAreIgnored
+        ),
         WebGPUDeviceTest(name: "aSlotWithoutAnySamplerStaysUnbound", record: aSlotWithoutAnySamplerStaysUnbound),
         WebGPUDeviceTest(name: "thePassTargetIsRefusedAsABinding", record: thePassTargetIsRefusedAsABinding),
         WebGPUDeviceTest(name: "rowsArePaddedByWholePixelsOrDropped", record: rowsArePaddedByWholePixelsOrDropped),
         WebGPUDeviceTest(name: "aBorrowedTextureKeepsTheHostTexture", record: aBorrowedTextureKeepsTheHostTexture),
         WebGPUDeviceTest(name: "aBorrowedTextureMustFitTheBackend", record: aBorrowedTextureMustFitTheBackend),
-        WebGPUDeviceTest(name: "pixelsForAnOverlyWideBorrowedTextureAreDropped", record: pixelsForAnOverlyWideTexture),
+        WebGPUDeviceTest(
+            name: "pixelsForAnOverlyWideBorrowedTextureAreDropped",
+            record: pixelsForAnOverlyWideBorrowedTextureAreDropped
+        ),
     ]
 
-    static func aFixedSamplerWins(_ fixture: Fixture) throws(GPUError) -> () -> Void {
+    static func aFixedSamplerWinsAndExtraBindingsAreIgnored(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let device = fixture.device
         let image = try required(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: .sampled), "The image")
         let target = try fixture.requiredTarget(size: 4)
@@ -159,7 +165,7 @@ extension WebGPUDeviceTests {
     }
 
     /// A row of 600,000,000 RGBA pixels has more bytes than a 32-bit `Int` holds, as on wasm32.
-    static func pixelsForAnOverlyWideTexture(_ fixture: Fixture) throws(GPUError) -> () -> Void {
+    static func pixelsForAnOverlyWideBorrowedTextureAreDropped(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let hostTexture = try makeHostTexture(fixture)
         defer {
             wgpuTextureRelease(hostTexture)

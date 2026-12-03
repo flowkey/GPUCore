@@ -4,10 +4,16 @@ import GPUCoreWebGPU
 /// Textures, pipelines, attachments and calls the device refuses before WebGPU sees them.
 extension WebGPUDeviceTests {
     static let refusalTests = [
-        WebGPUDeviceTest(name: "invalidTexturesAndOutOfOrderCallsAreRefused", record: invalidTexturesAreRefused),
+        WebGPUDeviceTest(
+            name: "invalidTexturesAndOutOfOrderCallsAreRefused",
+            record: invalidTexturesAndOutOfOrderCallsAreRefused
+        ),
         WebGPUDeviceTest(name: "invalidPipelinesAreRefused", record: invalidPipelinesAreRefused),
         WebGPUDeviceTest(name: "aLayoutWithAnExtremeStrideIsRefused", record: aLayoutWithAnExtremeStrideIsRefused),
-        WebGPUDeviceTest(name: "attachmentsThatDontFitTheTargetAreRefused", record: attachmentsThatDontFitAreRefused),
+        WebGPUDeviceTest(
+            name: "attachmentsThatDontFitTheTargetAreRefused",
+            record: attachmentsThatDontFitTheTargetAreRefused
+        ),
     ]
 
     /// A 4 x 4 texture without mipmaps.
@@ -22,7 +28,7 @@ extension WebGPUDeviceTests {
         )
     }
 
-    static func invalidTexturesAreRefused(_ fixture: Fixture) throws(GPUError) -> () -> Void {
+    static func invalidTexturesAndOutOfOrderCallsAreRefused(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let device = fixture.device
         let tooLarge = GPUTextureDescriptor(
             width: device.maximumTextureSize + 1,
@@ -113,7 +119,7 @@ extension WebGPUDeviceTests {
     }
 
     /// A pass's target keeps what it draws, so it is sampled as well as a render target, and has a color format.
-    static func attachmentsThatDontFitAreRefused(_ fixture: Fixture) throws(GPUError) -> () -> Void {
+    static func attachmentsThatDontFitTheTargetAreRefused(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let device = fixture.device
         let target = try fixture.requiredTarget(size: 4)
 

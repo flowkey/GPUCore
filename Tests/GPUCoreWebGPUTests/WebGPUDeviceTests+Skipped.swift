@@ -5,7 +5,10 @@ import GPUCoreWebGPU
 extension WebGPUDeviceTests {
     static let skippedDrawTests = [
         WebGPUDeviceTest(name: "aDrawWithoutAPipelineIsSkipped", record: aDrawWithoutAPipelineIsSkipped),
-        WebGPUDeviceTest(name: "drawsReadingPastTheirBuffersAreSkipped", record: drawsReadingPastBuffersAreSkipped),
+        WebGPUDeviceTest(
+            name: "drawsReadingPastTheirBuffersAreSkipped",
+            record: drawsReadingPastTheirBuffersAreSkipped
+        ),
         WebGPUDeviceTest(name: "unalignedWritesAndCopiesAreDropped", record: unalignedWritesAndCopiesAreDropped),
     ]
 
@@ -19,7 +22,7 @@ extension WebGPUDeviceTests {
         return { expect(readback.pixels, equals: Fixture.repeated([255, 0, 0, 255], count: 4), "The undrawn target") }
     }
 
-    static func drawsReadingPastBuffersAreSkipped(_ fixture: Fixture) throws(GPUError) -> () -> Void {
+    static func drawsReadingPastTheirBuffersAreSkipped(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let device = fixture.device
         let target = try fixture.requiredTarget(size: 2)
         let pipeline = try fixture.requiredColorPipeline(colorOutput: .replace)

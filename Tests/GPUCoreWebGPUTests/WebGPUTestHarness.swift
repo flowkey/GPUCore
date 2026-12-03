@@ -28,7 +28,7 @@ func hostReadBack(_ texture: WGPUTexture, _ width: UInt32, _ height: UInt32, _ b
 /// Copies the mapped bytes of a readback, tightly packed and top row first, to `destination`.
 @_extern(wasm, module: "harness", name: "copyReadBack")
 @_extern(c, "harness_copyReadBack")
-func hostCopyReadBack(_ readback: Int32, _ destination: UnsafeMutableRawPointer?, _ byteCount: Int)
+func hostCopyReadBack(_ readbackIdentifier: Int32, _ destination: UnsafeMutableRawPointer?, _ byteCount: Int)
 
 /// A device test. It records frames and readbacks, and returns the checks to run once the host has waited for the GPU.
 struct WebGPUDeviceTest: Sendable {
@@ -115,10 +115,10 @@ func expect(throws expected: GPUError, _ description: StaticString, _ body: () t
     }
 }
 
-/// `value`, or a failure naming `what` that stops the test.
-func required<Value>(_ value: Value?, _ what: StaticString) throws(GPUError) -> Value {
+/// `value`, or a failure naming `description` that stops the test.
+func required<Value>(_ value: Value?, _ description: StaticString) throws(GPUError) -> Value {
     guard let value else {
-        fail("\(text(what)) is nil")
+        fail("\(text(description)) is nil")
         throw .invalidUse
     }
 

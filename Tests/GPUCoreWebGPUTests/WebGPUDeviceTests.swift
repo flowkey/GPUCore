@@ -22,8 +22,11 @@ enum WebGPUDeviceTests {
         WebGPUDeviceTest(name: "aPassClearsItsTargetForLaterReading", record: aPassClearsItsTargetForLaterReading),
         WebGPUDeviceTest(name: "aScissoredDrawCoversOnlyItsRectangle", record: aScissoredDrawCoversOnlyItsRectangle),
         WebGPUDeviceTest(name: "premultipliedColorBlendsOverTheTarget", record: premultipliedColorBlendsOverTheTarget),
-        WebGPUDeviceTest(name: "aPassAreaClipsTheScissorButNotTheViewport", record: aPassAreaClipsTheScissor),
-        WebGPUDeviceTest(name: "aLaterPassSamplesWhatAnEarlierOneDrew", record: aLaterPassSamplesAnEarlierOne),
+        WebGPUDeviceTest(
+            name: "aPassAreaClipsTheScissorButNotTheViewport",
+            record: aPassAreaClipsTheScissorButNotTheViewport
+        ),
+        WebGPUDeviceTest(name: "aLaterPassSamplesWhatAnEarlierOneDrew", record: aLaterPassSamplesWhatAnEarlierOneDrew),
     ]
 
     static func uploadedPixelsReadBackInEveryFormat(_ fixture: Fixture) throws(GPUError) -> () -> Void {
@@ -92,7 +95,7 @@ enum WebGPUDeviceTests {
         }
     }
 
-    static func aPassAreaClipsTheScissor(_ fixture: Fixture) throws(GPUError) -> () -> Void {
+    static func aPassAreaClipsTheScissorButNotTheViewport(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let device = fixture.device
         let target = try fixture.requiredTarget(size: 4)
         let pipeline = try fixture.requiredColorPipeline(colorOutput: .replace)
@@ -123,7 +126,7 @@ enum WebGPUDeviceTests {
         }
     }
 
-    static func aLaterPassSamplesAnEarlierOne(_ fixture: Fixture) throws(GPUError) -> () -> Void {
+    static func aLaterPassSamplesWhatAnEarlierOneDrew(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let device = fixture.device
         let usage: GPUTextureUsage = [.sampled, .renderTarget]
         let drawn = try required(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: usage), "The drawn texture")

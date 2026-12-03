@@ -5,13 +5,19 @@ import GPUCoreWebGPU
 extension WebGPUDeviceTests {
     static let actionTests = [
         WebGPUDeviceTest(name: "anActionWithoutFramesRunsAtOnce", record: anActionWithoutFramesRunsAtOnce),
-        WebGPUDeviceTest(name: "actionsRunOnceTheFramesBeforeThemHaveFinished", record: actionsRunOnceFramesFinish),
+        WebGPUDeviceTest(
+            name: "actionsRunOnceTheFramesBeforeThemHaveFinished",
+            record: actionsRunOnceTheFramesBeforeThemHaveFinished
+        ),
         WebGPUDeviceTest(name: "anActionMayScheduleAnotherAction", record: anActionMayScheduleAnotherAction),
     ]
 
     static let surfaceTests = [
         WebGPUDeviceTest(name: "aFrameDrawsIntoOneCanvasDrawable", record: aFrameDrawsIntoOneCanvasDrawable),
-        WebGPUDeviceTest(name: "releasingTheSurfaceKeepsTheFramesOtherPasses", record: releasingTheSurfaceKeepsPasses),
+        WebGPUDeviceTest(
+            name: "releasingTheSurfaceKeepsTheFramesOtherPasses",
+            record: releasingTheSurfaceKeepsTheFramesOtherPasses
+        ),
     ]
 
     /// A flag an action sets, which the test's checks read.
@@ -26,7 +32,7 @@ extension WebGPUDeviceTests {
         return {}
     }
 
-    static func actionsRunOnceFramesFinish(_ fixture: Fixture) throws(GPUError) -> () -> Void {
+    static func actionsRunOnceTheFramesBeforeThemHaveFinished(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let device = fixture.device
         let target = try fixture.requiredTarget(size: 2)
         try fixture.drawFrame(into: target, clearColor: Fixture.red, area: nil) {}
@@ -93,7 +99,7 @@ extension WebGPUDeviceTests {
     /// Releasing the surface during a frame that drew to it drops the drawable, not the frame's other passes.
     ///
     /// The next frame configures the surface again.
-    static func releasingTheSurfaceKeepsPasses(_ fixture: Fixture) throws(GPUError) -> () -> Void {
+    static func releasingTheSurfaceKeepsTheFramesOtherPasses(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let device = fixture.device
         let surface = try makeCanvasSurface()
         let target = try fixture.requiredTarget(size: 2)

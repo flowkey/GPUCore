@@ -4,9 +4,15 @@ import GPUCoreWebGPU
 /// Multisampled passes, the stencil, and pipelines that fit their pass or not.
 extension WebGPUDeviceTests {
     static let passTests = [
-        WebGPUDeviceTest(name: "aMultisampledPassResolvesIntoItsTarget", record: aMultisampledPassResolves),
+        WebGPUDeviceTest(
+            name: "aMultisampledPassResolvesIntoItsTarget",
+            record: aMultisampledPassResolvesIntoItsTarget
+        ),
         WebGPUDeviceTest(name: "aMultisampledDrawBlendsItsEdges", record: aMultisampledDrawBlendsItsEdges),
-        WebGPUDeviceTest(name: "theStencilKeepsDrawsToWhereEarlierDrawsMarkedIt", record: theStencilKeepsDrawsToMarks),
+        WebGPUDeviceTest(
+            name: "theStencilKeepsDrawsToWhereEarlierDrawsMarkedIt",
+            record: theStencilKeepsDrawsToWhereEarlierDrawsMarkedIt
+        ),
         WebGPUDeviceTest(name: "aPipelineForOtherAttachmentsIsRefused", record: aPipelineForOtherAttachmentsIsRefused),
     ]
 
@@ -24,7 +30,7 @@ extension WebGPUDeviceTests {
         return try required(fixture.device.makeTexture(descriptor), "The multisampled texture")
     }
 
-    static func aMultisampledPassResolves(_ fixture: Fixture) throws(GPUError) -> () -> Void {
+    static func aMultisampledPassResolvesIntoItsTarget(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let device = fixture.device
         let target = try fixture.requiredTarget(size: 4)
         let renderPass = GPURenderPass<WebGPUTexture, WebGPUDrawable>(
@@ -84,7 +90,7 @@ extension WebGPUDeviceTests {
         }
     }
 
-    static func theStencilKeepsDrawsToMarks(_ fixture: Fixture) throws(GPUError) -> () -> Void {
+    static func theStencilKeepsDrawsToWhereEarlierDrawsMarkedIt(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let device = fixture.device
         let target = try fixture.requiredTarget(size: 4)
         let stencil = try required(fixture.makeTexture(size: 4, format: .stencil8, usage: .renderTarget), "The stencil")
@@ -130,8 +136,8 @@ extension WebGPUDeviceTests {
         let stenciled = fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: keepingStencil)
 
         let buffer = try fixture.makeVertexBuffer(Fixture.wholeTarget)
-        var readbacks: [WebGPUReadback] = []
-        for pipeline in [try required(multisampled, "Multisampled"), try required(stenciled, "Stenciled")] {
+        let pipelines = [try required(multisampled, "Multisampled"), try required(stenciled, "Stenciled")]
+        let readbacks = try pipelines.map { pipeline throws(GPUError) in
             try fixture.drawFrame(into: target, clearColor: Fixture.red, area: nil) {
                 device.setPipeline(pipeline)
                 device.setVertexBuffer(buffer, offset: 0, slot: 0)
@@ -139,7 +145,7 @@ extension WebGPUDeviceTests {
                 device.draw(vertexCount: 3, instanceCount: 1, firstVertex: 0, firstInstance: 0)
             }
 
-            readbacks.append(WebGPUReadback(target))
+            return WebGPUReadback(target)
         }
 
         return {
