@@ -4,14 +4,14 @@ import CVulkan
 /// A presentable surface the host made.
 ///
 /// The host makes it with one of:
-/// - `makeAndroid`, for an `ANativeWindow` (`VK_KHR_android_surface`)
-/// - `makeHeadless` (`VK_EXT_headless_surface`), for host tests
+/// - `makeAndroid`, for an `ANativeWindow`, with `VK_KHR_android_surface`
+/// - `makeHeadless`, for host tests, with `VK_EXT_headless_surface`
 ///
 /// A renderer keeps it alive as long as it keeps a `VulkanSwapchain` on it.
 public final class VulkanSurface {
     public let context: VulkanContext
     public let surface: VkSurfaceKHR
-    /// The window the surface was made for (an `ANativeWindow*`); nil for a headless surface.
+    /// The window the surface was made for, an `ANativeWindow*`, or nil for a headless surface.
     public let window: UnsafeMutableRawPointer?
 
     public init(context: VulkanContext, surface: VkSurfaceKHR, window: UnsafeMutableRawPointer?) {
@@ -31,10 +31,11 @@ public final class VulkanSurface {
             return nil
         }
 
-        var surfaceInfo = VkHeadlessSurfaceCreateInfoEXT()
-        surfaceInfo.sType = VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT
+        var surfaceDescription = VkHeadlessSurfaceCreateInfoEXT()
+        surfaceDescription.sType = VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT
+
         var surface: VulkanNullable<VkSurfaceKHR> = VK_NULL_HANDLE
-        let result = createSurface(context.instance, &surfaceInfo, nil, &surface)
+        let result = createSurface(context.instance, &surfaceDescription, nil, &surface)
         guard result == VK_SUCCESS, let surface = nonNull(surface) else {
             return nil
         }
@@ -43,10 +44,10 @@ public final class VulkanSurface {
     }
 
     #if os(Android)
-    /// A surface on an `ANativeWindow*`, from `ANativeWindow_fromSurface` or a NativeActivity.
+    /// A surface on an `ANativeWindow*`, which comes from `ANativeWindow_fromSurface` or a NativeActivity.
     ///
     /// Nil when the context was made without surfaces or the driver refuses the window. The host holds its own
-    /// reference to the window (`ANativeWindow_acquire`) until the renderer has released the surface.
+    /// reference to the window with `ANativeWindow_acquire` until the renderer has released the surface.
     public static func makeAndroid(context: VulkanContext, window: UnsafeMutableRawPointer) -> VulkanSurface? {
         guard
             context.surfacesEnabled,
@@ -55,11 +56,12 @@ public final class VulkanSurface {
             return nil
         }
 
-        var surfaceInfo = VkAndroidSurfaceCreateInfoKHR()
-        surfaceInfo.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR
-        surfaceInfo.window = OpaquePointer(window)
+        var surfaceDescription = VkAndroidSurfaceCreateInfoKHR()
+        surfaceDescription.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR
+        surfaceDescription.window = OpaquePointer(window)
+
         var surface: VulkanNullable<VkSurfaceKHR> = VK_NULL_HANDLE
-        let result = createSurface(context.instance, &surfaceInfo, nil, &surface)
+        let result = createSurface(context.instance, &surfaceDescription, nil, &surface)
         guard result == VK_SUCCESS, let surface = nonNull(surface) else {
             return nil
         }

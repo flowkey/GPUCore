@@ -65,6 +65,7 @@ public final class VulkanLoader {
 
         self.library = library
         vkGetInstanceProcAddr = getInstanceProcAddr
+
         vkCreateInstance = createInstance
         vkEnumerateInstanceLayerProperties = enumerateLayers
         vkEnumerateInstanceExtensionProperties = enumerateExtensions
@@ -88,7 +89,7 @@ public final class VulkanLoader {
         return version
     }
 
-    /// An instance-level entry point of `instance`; nil when the loader or driver lacks it.
+    /// An instance-level entry point of `instance`, or nil when the loader or driver lacks it.
     public func instanceFunction<Function>(
         _ instance: VkInstance?,
         _ name: StaticString,
@@ -107,7 +108,7 @@ public final class VulkanLoader {
         function(getDeviceProcAddr(device, cString(name)), as: type)
     }
 
-    /// `pointer` as the function pointer type `Function` (a `PFN_vk*` type), which must be the entry point's real type.
+    /// `pointer` as the `PFN_vk*` function pointer type `Function`, which must be the entry point's real type.
     ///
     /// Nil when `pointer` is nil, or when `Function` is not the size of a function pointer.
     public static func function<Function>(_ pointer: PFN_vkVoidFunction?, as type: Function.Type) -> Function? {

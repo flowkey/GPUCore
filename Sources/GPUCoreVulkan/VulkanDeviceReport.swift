@@ -25,20 +25,20 @@ public struct VulkanDeviceReport: Sendable, CustomStringConvertible {
     public var apiVersion: UInt32
 
     /// The first queue family with graphics.
-    public var queueFamily: UInt32 = 0
-    /// The stencil attachment format chosen (`VK_FORMAT_UNDEFINED` when none fits).
-    public var stencilFormat = VK_FORMAT_UNDEFINED
-    /// Whether color (RGBA8 and BGRA8) and stencil attachments can have 4 samples.
-    public var supportsFourSamples = false
+    public var queueFamily: UInt32
+    /// The stencil attachment format chosen, or `VK_FORMAT_UNDEFINED` when none fits.
+    public var stencilFormat: VkFormat
+    /// Whether RGBA8 and BGRA8 color attachments and stencil attachments can have 4 samples.
+    public var supportsFourSamples: Bool
 
     /// Valid bits of the graphics queue family's timestamps.
     ///
     /// It is 0 when the family has no timestamps, and frames are then not timed.
-    public var timestampValidBits: UInt32 = 0
+    public var timestampValidBits: UInt32
     /// Nanoseconds per timestamp tick.
-    public var timestampPeriod: Float = 0
+    public var timestampPeriod: Float
 
-    /// Why a renderer cannot use the device; nil when it can.
+    /// Why a renderer cannot use the device, or nil when it can.
     public var rejection: String?
 
     public var stencilFormatName: String {

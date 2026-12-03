@@ -61,7 +61,7 @@ public struct VulkanHardwareBufferProperties: Sendable {
     var allocationSize: VkDeviceSize
     var memoryTypeBits: UInt32
 
-    /// What `context` reports for `buffer`, an `AHardwareBuffer *`; nil where the device cannot import it.
+    /// What `context` reports for `buffer`, an `AHardwareBuffer *`, or nil where the device cannot import it.
     public init?(of buffer: OpaquePointer, context: VulkanContext) {
         guard let functions = context.hardwareBuffers else {
             return nil

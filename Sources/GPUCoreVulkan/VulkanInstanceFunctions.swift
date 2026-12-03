@@ -56,19 +56,24 @@ public struct VulkanInstanceFunctions {
         vkEnumerateDeviceExtensionProperties = try required("vkEnumerateDeviceExtensionProperties")
         vkCreateDevice = try required("vkCreateDevice")
         vkGetDeviceProcAddr = try required("vkGetDeviceProcAddr")
+
         vkGetPhysicalDeviceProperties = try required("vkGetPhysicalDeviceProperties")
         vkGetPhysicalDeviceFeatures2 = optional("vkGetPhysicalDeviceFeatures2")
         vkGetPhysicalDeviceQueueFamilyProperties = try required("vkGetPhysicalDeviceQueueFamilyProperties")
         vkGetPhysicalDeviceMemoryProperties = try required("vkGetPhysicalDeviceMemoryProperties")
+
         vkGetPhysicalDeviceFormatProperties = try required("vkGetPhysicalDeviceFormatProperties")
         vkGetPhysicalDeviceImageFormatProperties = try required("vkGetPhysicalDeviceImageFormatProperties")
+
         vkCreateDebugUtilsMessengerEXT = optional("vkCreateDebugUtilsMessengerEXT")
         vkDestroyDebugUtilsMessengerEXT = optional("vkDestroyDebugUtilsMessengerEXT")
+
         vkDestroySurfaceKHR = optional("vkDestroySurfaceKHR")
         vkGetPhysicalDeviceSurfaceSupportKHR = optional("vkGetPhysicalDeviceSurfaceSupportKHR")
         vkGetPhysicalDeviceSurfaceCapabilitiesKHR = optional("vkGetPhysicalDeviceSurfaceCapabilitiesKHR")
         vkGetPhysicalDeviceSurfaceFormatsKHR = optional("vkGetPhysicalDeviceSurfaceFormatsKHR")
         vkGetPhysicalDeviceSurfacePresentModesKHR = optional("vkGetPhysicalDeviceSurfacePresentModesKHR")
+
         vkCreateHeadlessSurfaceEXT = optional("vkCreateHeadlessSurfaceEXT")
         #if os(Android)
         vkCreateAndroidSurfaceKHR = optional("vkCreateAndroidSurfaceKHR")

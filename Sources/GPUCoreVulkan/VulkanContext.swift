@@ -26,16 +26,16 @@ public final class VulkanContext: @unchecked Sendable {
     public let pipelineCache: VkPipelineCache
 
     public let memory: VulkanMemory
-    /// `S8_UINT`, or a depth-stencil fallback (`D24_UNORM_S8_UINT`, `D32_SFLOAT_S8_UINT`) whose depth is never used.
+    /// `S8_UINT`, or the depth-stencil fallback `D24_UNORM_S8_UINT` or `D32_SFLOAT_S8_UINT`, whose depth is never used.
     public let stencilFormat: VkFormat
-    /// The aspect of stencil image views: stencil only, or depth and stencil for the fallbacks.
+    /// The aspect of stencil image views, with depth for the depth-stencil fallbacks.
     public let stencilAspect: VkImageAspectFlags
-    /// Imports Android hardware buffers as sampled images with YCbCr conversion; nil where the device cannot.
+    /// Imports Android hardware buffers as sampled images with YCbCr conversion, or nil where the device cannot.
     public let hardwareBuffers: VulkanHardwareBufferFunctions?
 
     /// The chosen device as `deviceReports` reports it.
     public let deviceReport: VulkanDeviceReport
-    /// Whether surfaces (the swapchain extension, and the platform's surface extension) are enabled.
+    /// Whether the swapchain extension and the platform's surface extension are enabled.
     public let surfacesEnabled: Bool
     /// Whether `VK_LAYER_KHRONOS_validation` is on.
     public let validationEnabled: Bool
@@ -74,22 +74,27 @@ public final class VulkanContext: @unchecked Sendable {
         self.instance = instance.handle
         instanceFunctions = instance.functions
         messenger = instance.messenger
+
+        surfacesEnabled = options.surfaces
         validationEnabled = instance.validation
         synchronizationValidationEnabled = instance.synchronizationValidation
-        surfacesEnabled = options.surfaces
         self.validationLog = validationLog
+
         physicalDevice = candidate.physicalDevice
         deviceReport = candidate.report
         self.device = device.handle
         functions = device.functions
+
         queue = device.queue
         queueFamily = candidate.report.queueFamily
         pipelineCache = device.pipelineCache
         hardwareBuffers = device.hardwareBuffers
+
+        let stencilBit = VK_IMAGE_ASPECT_STENCIL_BIT.rawValue
+        let depthBit = VK_IMAGE_ASPECT_DEPTH_BIT.rawValue
+        let aspectBits = candidate.report.stencilFormat == VK_FORMAT_S8_UINT ? stencilBit : depthBit | stencilBit
         stencilFormat = candidate.report.stencilFormat
-        stencilAspect = candidate.report.stencilFormat == VK_FORMAT_S8_UINT
-            ? VkImageAspectFlags(VK_IMAGE_ASPECT_STENCIL_BIT.rawValue)
-            : VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT.rawValue | VK_IMAGE_ASPECT_STENCIL_BIT.rawValue)
+        stencilAspect = VkImageAspectFlags(aspectBits)
 
         var memoryProperties = VkPhysicalDeviceMemoryProperties()
         instance.functions.vkGetPhysicalDeviceMemoryProperties(candidate.physicalDevice, &memoryProperties)
@@ -132,10 +137,10 @@ public enum VulkanContextError: Error {
 
     case instanceFailed(VkResult)
     case missingFunction(StaticString)
-    /// A requested instance extension (surfaces) is not available.
+    /// A requested surface instance extension is not available.
     case missingInstanceExtension(StaticString)
 
-    /// Every device was rejected or filtered out; each report says why.
+    /// Every device was rejected or filtered out, and each report says why.
     case noSuitableDevice([VulkanDeviceReport])
     case deviceFailed(VkResult)
 }

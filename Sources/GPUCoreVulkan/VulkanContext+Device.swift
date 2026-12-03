@@ -64,6 +64,7 @@ extension VulkanContext {
         let swapchainExtensions: [StaticString] = surfaces ? ["VK_KHR_swapchain"] : []
         let extensions = swapchainExtensions + hardwareBufferExtensions
         let extensionPointers: [UnsafePointer<CChar>?] = extensions.map { VulkanLoader.cString($0) }
+
         let ycbcrFeatures = VkPhysicalDeviceSamplerYcbcrConversionFeatures(
             sType: VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES,
             pNext: nil,
@@ -77,9 +78,9 @@ extension VulkanContext {
             instance.functions.vkCreateDevice,
             candidate.physicalDevice,
             candidate.report.queueFamily,
-            UInt32(priorities.count),
+            UInt32(clamping: priorities.count),
             priorities,
-            UInt32(extensionPointers.count),
+            UInt32(clamping: extensionPointers.count),
             extensionPointers,
             hardwareBuffersAvailable,
             ycbcrFeatures,
@@ -109,10 +110,11 @@ extension VulkanContext {
         var queue: VkQueue?
         functions.vkGetDeviceQueue(device, candidate.report.queueFamily, 0, &queue)
 
-        var cacheInfo = VkPipelineCacheCreateInfo()
-        cacheInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO
+        var pipelineCacheDescription = VkPipelineCacheCreateInfo()
+        pipelineCacheDescription.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO
+
         var pipelineCache: VulkanNullable<VkPipelineCache> = VK_NULL_HANDLE
-        let cacheResult = functions.vkCreatePipelineCache(device, &cacheInfo, nil, &pipelineCache)
+        let cacheResult = functions.vkCreatePipelineCache(device, &pipelineCacheDescription, nil, &pipelineCache)
         guard let queue, cacheResult == VK_SUCCESS, let pipelineCache = nonNull(pipelineCache) else {
             functions.vkDestroyDevice(device, nil)
             throw .deviceFailed(cacheResult == VK_SUCCESS ? VK_ERROR_INITIALIZATION_FAILED : cacheResult)

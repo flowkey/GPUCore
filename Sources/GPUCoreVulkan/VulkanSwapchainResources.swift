@@ -1,10 +1,10 @@
 #if os(Android) || os(Linux)
 import CVulkan
 
-/// A swapchain's Vulkan objects: the swapchain, its images' views, and one `renderFinished` semaphore per image.
+/// The Vulkan objects of a swapchain.
 ///
-/// A present waits on its image's semaphore, and a semaphore is signalled again only after its image is acquired
-/// again.
+/// They are the swapchain, its images' views, and one `renderFinished` semaphore per image. A present waits on its
+/// image's semaphore, and a semaphore is signaled again only after its image is acquired again.
 public struct VulkanSwapchainResources {
     /// Kept alive until the swapchain is destroyed.
     public var surface: VulkanSurface

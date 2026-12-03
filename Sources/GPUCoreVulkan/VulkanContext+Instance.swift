@@ -67,7 +67,6 @@ extension VulkanContext {
 
         let enablesDebugUtils = availableExtensions.contains("VK_EXT_debug_utils")
         let enablesLayerSettings = validation && availableExtensions.contains("VK_EXT_layer_settings")
-        let synchronizationValidation = validation && options.synchronizationValidation && enablesLayerSettings
         let optionalExtensions: [(name: StaticString, isEnabled: Bool)] = [
             ("VK_EXT_debug_utils", enablesDebugUtils),
             ("VK_EXT_layer_settings", enablesLayerSettings),
@@ -75,24 +74,28 @@ extension VulkanContext {
 
         let extensions = surfaceExtensions + optionalExtensions.filter { $0.isEnabled }.map { $0.name }
 
-        var applicationInfo = VkApplicationInfo()
-        applicationInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO
-        applicationInfo.apiVersion = VulkanVersion.make(1, 1, 0)
+        var application = VkApplicationInfo()
+        application.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO
+        application.apiVersion = VulkanVersion.make(1, 1, 0)
+
         let layerPointers: [UnsafePointer<CChar>?] = validation ? [VulkanLoader.cString(validationLayerName)] : []
         let extensionPointers: [UnsafePointer<CChar>?] = extensions.map { VulkanLoader.cString($0) }
-        var messengerCreateInfo = log.messengerCreateInfo()
+
+        var messengerDescription = log.messengerDescription()
+        let synchronizationValidation = validation && options.synchronizationValidation && enablesLayerSettings
         let synchronizationValidationLayer = synchronizationValidation ? VulkanLoader.cString(validationLayerName) : nil
+
         var instance: VkInstance?
         // Array.span needs macOS 26 and GPUCore deploys to macOS 13, so the arrays go with their counts.
         let result = CVulkanCreateInstance(
             loader.vkCreateInstance,
-            applicationInfo,
-            UInt32(layerPointers.count),
+            application,
+            UInt32(clamping: layerPointers.count),
             layerPointers,
-            UInt32(extensionPointers.count),
+            UInt32(clamping: extensionPointers.count),
             extensionPointers,
             enablesDebugUtils,
-            messengerCreateInfo,
+            messengerDescription,
             synchronizationValidationLayer,
             &instance
         )
@@ -113,7 +116,7 @@ extension VulkanContext {
         }
 
         let messenger: VkDebugUtilsMessengerEXT? = if enablesDebugUtils {
-            makeMessenger(functions: functions, instance: instance, createInfo: &messengerCreateInfo)
+            makeMessenger(functions: functions, instance: instance, description: &messengerDescription)
         } else {
             nil
         }
@@ -128,18 +131,18 @@ extension VulkanContext {
         )
     }
 
-    /// The debug messenger of `instance`; nil when the instance lacks `vkCreateDebugUtilsMessengerEXT` or it fails.
+    /// The debug messenger of `instance`, or nil when the instance lacks `vkCreateDebugUtilsMessengerEXT` or it fails.
     private static func makeMessenger(
         functions: VulkanInstanceFunctions,
         instance: VkInstance,
-        createInfo: inout VkDebugUtilsMessengerCreateInfoEXT
+        description: inout VkDebugUtilsMessengerCreateInfoEXT
     ) -> VkDebugUtilsMessengerEXT? {
         guard let createMessenger = functions.vkCreateDebugUtilsMessengerEXT else {
             return nil
         }
 
         var messenger: VulkanNullable<VkDebugUtilsMessengerEXT> = VK_NULL_HANDLE
-        guard createMessenger(instance, &createInfo, nil, &messenger) == VK_SUCCESS else {
+        guard createMessenger(instance, &description, nil, &messenger) == VK_SUCCESS else {
             return nil
         }
 
@@ -152,12 +155,12 @@ extension VulkanContext {
             return []
         }
 
-        var properties = [VkLayerProperties](repeating: VkLayerProperties(), count: Int(layerCount))
+        var properties = [VkLayerProperties](repeating: VkLayerProperties(), count: Int(clamping: layerCount))
         guard loader.vkEnumerateInstanceLayerProperties(&layerCount, &properties) == VK_SUCCESS else {
             return []
         }
 
-        return Set(properties.prefix(Int(layerCount)).map { fixedString($0.layerName) })
+        return Set(properties.prefix(Int(clamping: layerCount)).map { fixedString($0.layerName) })
     }
 
     static func instanceExtensionNames(_ loader: VulkanLoader, layer: StaticString?) -> Set<String> {
@@ -171,20 +174,21 @@ extension VulkanContext {
             return []
         }
 
-        var properties = [VkExtensionProperties](repeating: VkExtensionProperties(), count: Int(extensionCount))
+        let extensionSlotCount = Int(clamping: extensionCount)
+        var properties = [VkExtensionProperties](repeating: VkExtensionProperties(), count: extensionSlotCount)
         guard
             loader.vkEnumerateInstanceExtensionProperties(layerName, &extensionCount, &properties) == VK_SUCCESS
         else {
             return []
         }
 
-        return Set(properties.prefix(Int(extensionCount)).map { fixedString($0.extensionName) })
+        return Set(properties.prefix(Int(clamping: extensionCount)).map { fixedString($0.extensionName) })
     }
 
     /// A NUL-terminated name in one of Vulkan's fixed-size `char` arrays.
     static func fixedString<Characters>(_ characters: Characters) -> String {
         withUnsafeBytes(of: characters) { bytes in
-            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+            String(decoding: bytes.prefix(while: { $0 != 0 }), as: UTF8.self)
         }
     }
 }

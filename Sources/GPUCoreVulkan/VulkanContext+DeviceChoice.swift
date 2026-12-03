@@ -23,14 +23,15 @@ extension VulkanContext {
             return []
         }
 
-        var physicalDevices = [VkPhysicalDevice?](repeating: nil, count: Int(deviceCount))
+        var deviceHandles = [VkPhysicalDevice?](repeating: nil, count: Int(clamping: deviceCount))
         guard
-            functions.vkEnumeratePhysicalDevices(instance.handle, &deviceCount, &physicalDevices) == VK_SUCCESS
+            functions.vkEnumeratePhysicalDevices(instance.handle, &deviceCount, &deviceHandles) == VK_SUCCESS
         else {
             return []
         }
 
-        return physicalDevices.prefix(Int(deviceCount)).compactMap { $0 }.map { physicalDevice in
+        let physicalDevices = deviceHandles.prefix(Int(clamping: deviceCount)).compactMap { $0 }
+        return physicalDevices.map { physicalDevice in
             VulkanDeviceCandidate(
                 physicalDevice: physicalDevice,
                 report: report(physicalDevice, functions: functions, surfaces: surfaces)
@@ -66,23 +67,26 @@ extension VulkanContext {
             VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT.rawValue | VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT.rawValue
         )
 
-        let stencilFormat = stencilFormats.first { format in
+        let attachableStencilFormat = stencilFormats.first(where: { format in
             var formatProperties = VkFormatProperties()
             functions.vkGetPhysicalDeviceFormatProperties(physicalDevice, format, &formatProperties)
             let depthStencilAttachment = VkFormatFeatureFlags(VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT.rawValue)
             let attachable = formatProperties.optimalTilingFeatures & depthStencilAttachment != 0
 
             return attachable && allowsFourSamples(format, usage: stencilUsage)
-        } ?? VK_FORMAT_UNDEFINED
+        })
+
+        let stencilFormat = attachableStencilFormat ?? VK_FORMAT_UNDEFINED
 
         let limits = properties.limits
+        let colorFramebufferAllowsFourSamples = limits.framebufferColorSampleCounts & fourSamples != 0
+        let stencilFramebufferAllowsFourSamples = limits.framebufferStencilSampleCounts & fourSamples != 0
+        let framebuffersAllowFourSamples = colorFramebufferAllowsFourSamples && stencilFramebufferAllowsFourSamples
+
         let colorUsage = VkImageUsageFlags(
             VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT.rawValue | VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT.rawValue
         )
 
-        let colorFramebufferAllowsFourSamples = limits.framebufferColorSampleCounts & fourSamples != 0
-        let stencilFramebufferAllowsFourSamples = limits.framebufferStencilSampleCounts & fourSamples != 0
-        let framebuffersAllowFourSamples = colorFramebufferAllowsFourSamples && stencilFramebufferAllowsFourSamples
         let rgbaAllowsFourSamples = allowsFourSamples(VK_FORMAT_R8G8B8A8_UNORM, usage: colorUsage)
         let bgraAllowsFourSamples = allowsFourSamples(VK_FORMAT_B8G8R8A8_UNORM, usage: colorUsage)
         let supportsFourSamples = framebuffersAllowFourSamples && rgbaAllowsFourSamples && bgraAllowsFourSamples
@@ -127,19 +131,21 @@ extension VulkanContext {
     ) -> (index: UInt32, timestampValidBits: UInt32)? {
         var familyCount: UInt32 = 0
         functions.vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, nil)
-        var families = [VkQueueFamilyProperties](repeating: VkQueueFamilyProperties(), count: Int(familyCount))
+        let familySlotCount = Int(clamping: familyCount)
+        var families = [VkQueueFamilyProperties](repeating: VkQueueFamilyProperties(), count: familySlotCount)
         functions.vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, &families)
 
         let graphicsBit = VkQueueFlags(VK_QUEUE_GRAPHICS_BIT.rawValue)
-        let graphicsFamilyIndex = families.prefix(Int(familyCount)).firstIndex {
+        let reportedFamilies = families.prefix(Int(clamping: familyCount))
+        let graphicsFamilyIndex = reportedFamilies.firstIndex(where: {
             $0.queueFlags & graphicsBit != 0 && $0.queueCount > 0
-        }
+        })
 
-        guard let graphicsFamilyIndex else {
+        guard let graphicsFamilyIndex, let queueFamily = UInt32(exactly: graphicsFamilyIndex) else {
             return nil
         }
 
-        return (UInt32(graphicsFamilyIndex), families[graphicsFamilyIndex].timestampValidBits)
+        return (queueFamily, families[graphicsFamilyIndex].timestampValidBits)
     }
 
     static func deviceExtensionNames(
@@ -153,15 +159,14 @@ extension VulkanContext {
             return []
         }
 
-        var properties = [VkExtensionProperties](repeating: VkExtensionProperties(), count: Int(extensionCount))
-        guard
-            functions.vkEnumerateDeviceExtensionProperties(physicalDevice, nil, &extensionCount, &properties)
-                == VK_SUCCESS
-        else {
+        let extensionSlotCount = Int(clamping: extensionCount)
+        var properties = [VkExtensionProperties](repeating: VkExtensionProperties(), count: extensionSlotCount)
+        let result = functions.vkEnumerateDeviceExtensionProperties(physicalDevice, nil, &extensionCount, &properties)
+        guard result == VK_SUCCESS else {
             return []
         }
 
-        return Set(properties.prefix(Int(extensionCount)).map { fixedString($0.extensionName) })
+        return Set(properties.prefix(Int(clamping: extensionCount)).map { fixedString($0.extensionName) })
     }
 
     /// The best usable device whose name contains `nameFilter`, ignoring case.
@@ -179,7 +184,7 @@ extension VulkanContext {
 
         return candidates.lazy
             .filter { $0.report.rejection == nil && matchesFilter($0) }
-            .min { $0.report.kind < $1.report.kind }
+            .min(by: { $0.report.kind < $1.report.kind })
     }
 }
 #endif

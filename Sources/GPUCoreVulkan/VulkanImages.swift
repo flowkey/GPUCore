@@ -9,28 +9,29 @@ public enum VulkanImages {
         width: UInt32,
         height: UInt32,
         format: VkFormat,
-        samples: UInt32,
+        samples: VkSampleCountFlagBits,
         usage: VkImageUsageFlags,
         aspect: VkImageAspectFlags,
         memoryUse: VulkanMemory.Use
     ) -> (image: VkImage, view: VkImageView, memory: VkDeviceMemory)? {
         let functions = context.functions
         let device = context.device
-        let sampleCount = samples == 1 ? VK_SAMPLE_COUNT_1_BIT : VK_SAMPLE_COUNT_4_BIT
-        var imageInfo = VkImageCreateInfo()
-        imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO
-        imageInfo.imageType = VK_IMAGE_TYPE_2D
-        imageInfo.format = format
-        imageInfo.extent = VkExtent3D(width: width, height: height, depth: 1)
-        imageInfo.mipLevels = 1
-        imageInfo.arrayLayers = 1
-        imageInfo.samples = sampleCount
-        imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL
-        imageInfo.usage = usage
-        imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE
-        imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED
+
+        var imageDescription = VkImageCreateInfo()
+        imageDescription.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO
+        imageDescription.imageType = VK_IMAGE_TYPE_2D
+        imageDescription.format = format
+        imageDescription.extent = VkExtent3D(width: width, height: height, depth: 1)
+        imageDescription.mipLevels = 1
+        imageDescription.arrayLayers = 1
+        imageDescription.samples = samples
+        imageDescription.tiling = VK_IMAGE_TILING_OPTIMAL
+        imageDescription.usage = usage
+        imageDescription.sharingMode = VK_SHARING_MODE_EXCLUSIVE
+        imageDescription.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED
+
         var image: VulkanNullable<VkImage> = VK_NULL_HANDLE
-        let imageResult = functions.vkCreateImage(device, &imageInfo, nil, &image)
+        let imageResult = functions.vkCreateImage(device, &imageDescription, nil, &image)
         guard imageResult == VK_SUCCESS, let image = nonNull(image) else {
             return nil
         }
@@ -61,12 +62,12 @@ public enum VulkanImages {
         format: VkFormat,
         aspect: VkImageAspectFlags
     ) -> VkImageView? {
-        var viewInfo = VkImageViewCreateInfo()
-        viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO
-        viewInfo.image = image
-        viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D
-        viewInfo.format = format
-        viewInfo.subresourceRange = VkImageSubresourceRange(
+        var viewDescription = VkImageViewCreateInfo()
+        viewDescription.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO
+        viewDescription.image = image
+        viewDescription.viewType = VK_IMAGE_VIEW_TYPE_2D
+        viewDescription.format = format
+        viewDescription.subresourceRange = VkImageSubresourceRange(
             aspectMask: aspect,
             baseMipLevel: 0,
             levelCount: 1,
@@ -75,7 +76,7 @@ public enum VulkanImages {
         )
 
         var view: VulkanNullable<VkImageView> = VK_NULL_HANDLE
-        let result = context.functions.vkCreateImageView(context.device, &viewInfo, nil, &view)
+        let result = context.functions.vkCreateImageView(context.device, &viewDescription, nil, &view)
         guard result == VK_SUCCESS else {
             return nil
         }
