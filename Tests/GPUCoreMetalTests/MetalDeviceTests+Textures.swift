@@ -90,15 +90,21 @@ extension MetalDeviceTests {
         let stencil = try #require(Self.shaderReadTexture(on: device.device, format: .stencil8, sampleCount: 1))
         let color = try #require(Self.shaderReadTexture(on: device.device, format: .rgba8Unorm, sampleCount: 4))
 
-        let unsampledStencil = MetalTexture(stencil, sampledTexture: stencil, format: .stencil8, isSampled: false)
         let sampledStencil = MetalTexture(stencil, sampledTexture: stencil, format: .stencil8, isSampled: true)
-        let multisampledColor = MetalTexture(color, sampledTexture: color, format: .rgba8Unorm, isSampled: false)
         #expect(sampledStencil == nil)
 
-        let stencilPass = Fixture.pass(into: target, stencil: try #require(unsampledStencil), clearColor: Fixture.red)
+        let unsampledStencil = try #require(
+            MetalTexture(stencil, sampledTexture: stencil, format: .stencil8, isSampled: false)
+        )
+
+        let multisampledColor = try #require(
+            MetalTexture(color, sampledTexture: color, format: .rgba8Unorm, isSampled: false)
+        )
+
+        let stencilPass = Fixture.pass(into: target, stencil: unsampledStencil, clearColor: Fixture.red)
         let multisampledPass = GPURenderPass<MetalTexture, MetalDrawable>(
             target: .texture(target),
-            multisampledColor: try #require(multisampledColor),
+            multisampledColor: multisampledColor,
             stencil: nil,
             clearColor: Fixture.red,
             area: nil
