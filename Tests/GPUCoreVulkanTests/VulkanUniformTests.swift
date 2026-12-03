@@ -25,7 +25,13 @@ import Testing
     /// Sets the uniforms to `firstColor` and then `secondColor`, fills a 2 by 2 target, and reads it back.
     private static func fill(on test: VulkanTestDevice, firstColor: [Float], secondColor: [Float]) throws -> [UInt8]? {
         let target = try test.makeColorTarget(width: 2, height: 2)
-        let pipeline = try test.makeFillPipeline(sampleCount: 1, colorOutput: .replace, stencil: nil)
+        let pipeline = try test.makeFillPipeline(
+            colorFormat: .rgba8Unorm,
+            sampleCount: 1,
+            colorOutput: .replace,
+            stencil: nil
+        )
+
         let triangle = try test.makeTriangle(above: -1)
         let blue = GPUColor(red: 0, green: 0, blue: 1, alpha: 1)
 

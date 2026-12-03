@@ -17,6 +17,8 @@ import Android
     /// The environment variables only the tests read.
     enum TestEnvironmentVariable: String {
         case expectedDevices = "GPUCORE_VULKAN_EXPECT_DEVICES"
+        /// The address of an on-screen `ANativeWindow`, which a test app passes.
+        case window = "GPUCORE_VULKAN_TEST_WINDOW"
     }
 
     /// The comma-separated device names in `GPUCORE_VULKAN_EXPECT_DEVICES`, which must be usable.

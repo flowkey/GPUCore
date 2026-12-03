@@ -41,7 +41,13 @@ import Testing
             usage: .renderTarget
         )
 
-        let pipeline = try test.makeFillPipeline(sampleCount: 4, colorOutput: .replace, stencil: nil)
+        let pipeline = try test.makeFillPipeline(
+            colorFormat: .rgba8Unorm,
+            sampleCount: 4,
+            colorOutput: .replace,
+            stencil: nil
+        )
+
         let upperHalf = try test.makeTriangle(above: 0)
         let pass = GPURenderPass<VulkanTexture, VulkanDrawable>(
             target: .texture(target),
@@ -89,7 +95,13 @@ import Testing
         let test = try VulkanTestDevice(surfaces: false)
 
         let target = try test.makeColorTarget(width: 4, height: 4)
-        let pipeline = try test.makeFillPipeline(sampleCount: 1, colorOutput: .replace, stencil: nil)
+        let pipeline = try test.makeFillPipeline(
+            colorFormat: .rgba8Unorm,
+            sampleCount: 1,
+            colorOutput: .replace,
+            stencil: nil
+        )
+
         let triangle = try test.makeTriangle(above: -1)
         let leftHalf = GPUPixelRectangle(x: 0, y: 0, width: 2, height: 4)
         let greenPixels = VulkanTestDevice.rows(VulkanTestDevice.green, count: 16)
@@ -131,7 +143,13 @@ import Testing
         let test = try VulkanTestDevice(surfaces: false)
 
         let target = try test.makeColorTarget(width: 2, height: 2)
-        let pipeline = try test.makeFillPipeline(sampleCount: 1, colorOutput: .replace, stencil: nil)
+        let pipeline = try test.makeFillPipeline(
+            colorFormat: .rgba8Unorm,
+            sampleCount: 1,
+            colorOutput: .replace,
+            stencil: nil
+        )
+
         let triangle = try test.makeTriangle(above: -1)
 
         try test.device.beginFrame()

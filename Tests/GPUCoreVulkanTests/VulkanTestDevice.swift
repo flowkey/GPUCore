@@ -73,7 +73,10 @@ final class VulkanTestDevice {
     }
 
     /// A pipeline filling the triangles of a vertex buffer of `float32x2` clip-space positions with a uniform color.
+    ///
+    /// It draws into targets of `colorFormat`.
     func makeFillPipeline(
+        colorFormat: GPUTextureFormat,
         sampleCount: Int,
         colorOutput: GPUColorOutput,
         stencil: GPUStencilState?
@@ -92,7 +95,7 @@ final class VulkanTestDevice {
             fragmentFunction: "main",
             vertexBuffers: [positions],
             textureSlots: [],
-            colorFormat: .rgba8Unorm,
+            colorFormat: colorFormat,
             sampleCount: sampleCount,
             colorOutput: colorOutput,
             stencil: stencil

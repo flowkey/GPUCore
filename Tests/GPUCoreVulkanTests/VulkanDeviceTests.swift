@@ -23,7 +23,13 @@ import Testing
         let test = try VulkanTestDevice(surfaces: false)
 
         let target = try test.makeColorTarget(width: 4, height: 4)
-        let pipeline = try test.makeFillPipeline(sampleCount: 1, colorOutput: .replace, stencil: nil)
+        let pipeline = try test.makeFillPipeline(
+            colorFormat: .rgba8Unorm,
+            sampleCount: 1,
+            colorOutput: .replace,
+            stencil: nil
+        )
+
         let triangle = try test.makeTriangle(above: -1)
         let leftHalf = GPUPixelRectangle(x: 0, y: 0, width: 2, height: 4)
 
@@ -46,7 +52,13 @@ import Testing
         let test = try VulkanTestDevice(surfaces: false)
 
         let target = try test.makeColorTarget(width: 2, height: 4)
-        let pipeline = try test.makeFillPipeline(sampleCount: 1, colorOutput: .replace, stencil: nil)
+        let pipeline = try test.makeFillPipeline(
+            colorFormat: .rgba8Unorm,
+            sampleCount: 1,
+            colorOutput: .replace,
+            stencil: nil
+        )
+
         let upperHalf = try test.makeTriangle(above: 0)
 
         try test.device.beginFrame()
@@ -132,12 +144,14 @@ import Testing
     ) throws {
         let stencilStates = VulkanTestDevice.stencilMarking
         let markPipeline = try test.makeFillPipeline(
+            colorFormat: .rgba8Unorm,
             sampleCount: sampleCount,
             colorOutput: .none,
             stencil: stencilStates.marking
         )
 
         let fillPipeline = try test.makeFillPipeline(
+            colorFormat: .rgba8Unorm,
             sampleCount: sampleCount,
             colorOutput: .replace,
             stencil: stencilStates.insideMarkTest
