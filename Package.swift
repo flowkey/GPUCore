@@ -14,9 +14,9 @@ let swiftSettings: [SwiftSetting] = isEmbedded ? [.enableExperimentalFeature("Em
 
 let embeddedTargets: [Target] = [
     .target(name: "GPUCore", swiftSettings: swiftSettings),
-    // Dawn's webgpu.h and its wrappers. Nothing is linked, because a wasm module imports the functions it calls and
-    // a native host links its own WebGPU implementation.
+    // Dawn's webgpu.h and its wrappers. Nothing is linked, because a wasm module imports the functions it calls.
     .systemLibrary(name: "CWebGPU", path: "Sources/CWebGPU"),
+    // Empty everywhere but wasm, because only the browser draws with WebGPU.
     .target(name: "GPUCoreWebGPU", dependencies: ["GPUCore", "CWebGPU"], swiftSettings: swiftSettings),
 ]
 

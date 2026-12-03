@@ -1,3 +1,4 @@
+#if os(WASI)
 import CWebGPU
 import GPUCore
 
@@ -189,3 +190,4 @@ extension GPUTextureFormat {
         }
     }
 }
+#endif

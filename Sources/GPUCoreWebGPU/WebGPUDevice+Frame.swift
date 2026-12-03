@@ -1,3 +1,4 @@
+#if os(WASI)
 import CWebGPU
 import GPUCore
 
@@ -148,10 +149,6 @@ extension WebGPUDevice {
         submit(frame.encoder)
         submittedSerial &+= 1
         reportFinish(ofSerial: submittedSerial)
-        #if !os(WASI)
-        if let surface = frame.surface, frame.drawable != nil {
-            _ = wgpuSurfacePresent(surface.surface)
-        }
-        #endif
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if os(WASI)
 import CWebGPU
 import GPUCore
 
@@ -42,3 +43,4 @@ extension WebGPUDevice {
         return texture.attachmentView != nil && sizeFits && formatFits
     }
 }
+#endif

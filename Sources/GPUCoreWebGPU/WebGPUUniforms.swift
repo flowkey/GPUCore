@@ -1,3 +1,4 @@
+#if os(WASI)
 import CWebGPU
 import GPUCore
 
@@ -130,3 +131,4 @@ extension WebGPUDevice {
         wgpuRenderPassEncoderSetBindGroup(pass.encoder, 0, block.bindGroup, 1, &offset)
     }
 }
+#endif
