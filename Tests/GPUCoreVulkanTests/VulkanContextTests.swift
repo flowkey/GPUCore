@@ -33,7 +33,7 @@ import Android
             reports = try VulkanContext.deviceReports(options: options, validationLog: reportLog)
         } catch .noLoader {
             #expect(Self.expectedDevices.isEmpty, "no Vulkan loader on this host")
-            return
+            try Test.cancel("no Vulkan loader on this host")
         }
 
         for report in reports {
@@ -99,15 +99,10 @@ import Android
     /// With validation on, an invalid call is counted, so the zero counts above mean something.
     @Test func theMessengerCountsValidationErrors() throws {
         if VulkanContext.Options.environment(.validation) != "1" {
-            return
+            try Test.cancel("validation is off, as GPUCORE_VULKAN_VALIDATION isn't 1")
         }
 
-        let context: VulkanContext
-        do {
-            context = try VulkanContext(options: .fromEnvironment(surfaces: false))
-        } catch .noLoader {
-            return
-        }
+        let context = try VulkanTestDevice(surfaces: false).context
 
         var bufferDescription = VkBufferCreateInfo()
         bufferDescription.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO

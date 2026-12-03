@@ -13,13 +13,15 @@ final class VulkanTestDevice {
     let context: VulkanContext
     let device: VulkanDevice
 
-    /// Nil, which passes the test, on a host without a Vulkan loader, unless `GPUCORE_VULKAN_EXPECT_DEVICES` is set.
-    init?(surfaces: Bool) throws {
+    /// Skips the test on a host without a Vulkan loader.
+    ///
+    /// It fails the test there instead when `GPUCORE_VULKAN_EXPECT_DEVICES` is set.
+    init(surfaces: Bool) throws {
         do {
             context = try VulkanContext(options: .fromEnvironment(surfaces: surfaces))
         } catch .noLoader {
             #expect(VulkanContextTests.expectedDevices.isEmpty, "no Vulkan loader on this host")
-            return nil
+            try Test.cancel("no Vulkan loader on this host")
         }
 
         device = try #require(VulkanDevice(context: context))

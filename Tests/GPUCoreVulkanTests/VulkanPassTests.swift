@@ -10,9 +10,7 @@ import Testing
 
     /// A single-sample pass's stencil is the framebuffer's second attachment, after the target.
     @Test func aSingleSamplePassWithAStencilDrawsIntoItsTarget() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let target = try test.makeColorTarget(width: 4, height: 4)
         let stencil = try test.makeTexture(width: 4, height: 4, format: .stencil8, sampleCount: 1, usage: .renderTarget)
@@ -32,9 +30,7 @@ import Testing
 
     /// A multisampled color starts cleared to zero without a clear color, so what isn't drawn resolves to zero.
     @Test func aMultisampledColorWithoutAClearColorStartsAtZero() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let target = try test.makeColorTarget(width: 2, height: 4)
         let multisampled = try test.makeTexture(
@@ -69,9 +65,7 @@ import Testing
 
     /// Uploads run before the frame's passes, even passes recorded before the upload was made.
     @Test func pixelsUploadedDuringAFrameAreSampledByItsPasses() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let texture = try test.makeTexture(width: 4, height: 4, format: .rgba8Unorm, sampleCount: 1, usage: .sampled)
         let target = try test.makeColorTarget(width: 4, height: 4)
@@ -92,9 +86,7 @@ import Testing
 
     /// A pass loading a texture keeps the pixels uploaded during its frame, which reach the texture before the pass.
     @Test func pixelsUploadedDuringAFrameAreLoadedByItsPasses() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let target = try test.makeColorTarget(width: 4, height: 4)
         let pipeline = try test.makeFillPipeline(sampleCount: 1, colorOutput: .replace, stencil: nil)
@@ -136,9 +128,7 @@ import Testing
 
     /// A draw reading past its vertex buffer is skipped, so the target keeps its clear color.
     @Test func aDrawPastTheEndOfItsVertexBufferIsSkipped() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let target = try test.makeColorTarget(width: 2, height: 2)
         let pipeline = try test.makeFillPipeline(sampleCount: 1, colorOutput: .replace, stencil: nil)

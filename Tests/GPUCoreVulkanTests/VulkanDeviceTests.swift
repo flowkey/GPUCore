@@ -9,9 +9,7 @@ import Testing
     private static let blue = GPUColor(red: 0, green: 0, blue: 1, alpha: 1)
 
     @Test func uploadedRowsReadBackWithoutTheirPadding() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let texture = try test.makeTexture(width: 2, height: 2, format: .rgba8Unorm, sampleCount: 1, usage: .sampled)
         let paddedRows: [UInt8] = [1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 9, 10, 11, 12, 13, 14, 15, 16, 0, 0]
@@ -22,9 +20,7 @@ import Testing
     }
 
     @Test func aPassThatLoadsDrawsOnlyInsideItsArea() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let target = try test.makeColorTarget(width: 4, height: 4)
         let pipeline = try test.makeFillPipeline(sampleCount: 1, colorOutput: .replace, stencil: nil)
@@ -47,9 +43,7 @@ import Testing
 
     /// Clip space has y up, so the upper half of clip space covers the target's first rows.
     @Test func theUpperHalfOfClipSpaceIsTheTopOfTheTarget() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let target = try test.makeColorTarget(width: 2, height: 4)
         let pipeline = try test.makeFillPipeline(sampleCount: 1, colorOutput: .replace, stencil: nil)
@@ -68,9 +62,7 @@ import Testing
     }
 
     @Test func aSecondDeviceOnTheContextSamplesWhatTheFirstDrew() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let secondDevice = try #require(VulkanDevice(context: test.context))
         let drawn = try test.makeColorTarget(width: 4, height: 4)
@@ -106,9 +98,7 @@ import Testing
 
     /// The stencil of the scissored left half lets only the left half of the second draw through.
     @Test func aMultisampledPassWithAStencilResolvesIntoItsTarget() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let target = try test.makeColorTarget(width: 4, height: 4)
         let multisampled = try test.makeTexture(

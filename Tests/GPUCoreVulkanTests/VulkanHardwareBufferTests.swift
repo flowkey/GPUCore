@@ -1,4 +1,4 @@
-#if os(Android)
+#if os(Android) || os(Linux)
 import CVulkan
 @testable import GPUCoreVulkan
 import Testing
@@ -7,8 +7,10 @@ import Testing
 @Suite(.serialized) struct VulkanHardwareBufferTests {
     /// A caller corrects a format the driver reports wrongly, so the texture's image must take the sampler's.
     @Test func aHardwareBufferImageHasTheFormatOfItsSampler() throws {
-        guard let test = try VulkanTestDevice(surfaces: false), test.context.hardwareBuffers != nil else {
-            return
+        #if os(Android)
+        let test = try VulkanTestDevice(surfaces: false)
+        if test.context.hardwareBuffers == nil {
+            try Test.cancel("the device can't import hardware buffers")
         }
 
         let identity = VK_COMPONENT_SWIZZLE_IDENTITY.rawValue
@@ -31,6 +33,9 @@ import Testing
         #expect(samplerFormat == correctedFormat)
         #expect(imageDescription.format == correctedFormat.format)
         test.finish()
+        #else
+        try Test.cancel("AHardwareBuffer exists only on Android")
+        #endif
     }
 }
 #endif
