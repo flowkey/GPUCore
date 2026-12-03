@@ -41,6 +41,7 @@ extension WebGPUDeviceTests {
 
         let sampledMultisampled = descriptor(format: .rgba8Unorm, sampleCount: 4, usage: [.sampled, .renderTarget])
         let twoSamples = descriptor(format: .rgba8Unorm, sampleCount: 2, usage: .renderTarget)
+
         expect(device.makeTexture(tooLarge) == nil, "A texture wider than the largest size")
         expect(device.makeTexture(sampledMultisampled) == nil, "A sampled multisampled texture")
         expect(device.makeTexture(twoSamples) == nil, "Two samples")
@@ -115,6 +116,7 @@ extension WebGPUDeviceTests {
     static func attachmentsThatDontFitAreRefused(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let device = fixture.device
         let target = try fixture.requiredTarget(size: 4)
+
         let renderTargetOnly = fixture.makeTexture(size: 4, format: .rgba8Unorm, usage: .renderTarget)
         let stencilTarget = fixture.makeTexture(size: 4, format: .stencil8, usage: .renderTarget)
         let sampledOnly = fixture.makeTexture(size: 4, format: .rgba8Unorm, usage: .sampled)

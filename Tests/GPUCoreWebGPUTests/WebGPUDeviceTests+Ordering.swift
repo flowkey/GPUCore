@@ -70,6 +70,7 @@ extension WebGPUDeviceTests {
 
         try device.beginFrame()
         try device.beginPass(Fixture.pass(into: target, stencil: nil, clearColor: Fixture.transparent))
+
         device.setPipeline(pipeline)
         device.setVertexBuffer(buffer, offset: 0, slot: 0)
         setUniformColor(SIMD4(1, 1, 1, 1), on: device)
@@ -130,6 +131,7 @@ extension WebGPUDeviceTests {
         let target = try fixture.requiredTarget(size: 2)
         let pipeline = try fixture.requiredColorPipeline(colorOutput: .replace)
         let buffer = try fixture.makeVertexBuffer(Fixture.wholeTarget)
+
         let drawColumn = { (column: Int) in
             device.setScissor(GPUPixelRectangle(x: column, y: 0, width: 1, height: 2))
             device.draw(vertexCount: 3, instanceCount: 1, firstVertex: 0, firstInstance: 0)

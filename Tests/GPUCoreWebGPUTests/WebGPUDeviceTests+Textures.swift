@@ -63,6 +63,7 @@ extension WebGPUDeviceTests {
         let device = fixture.device
         let earlier = try fixture.requiredTarget(size: 2)
         let target = try fixture.requiredTarget(size: 2)
+
         let samplerDescriptor = GPUSamplerDescriptor(filtersLinearly: false, filtersMipmapsLinearly: false)
         let sampler = try required(device.makeSampler(samplerDescriptor), "The sampler")
         let pipeline = try required(fixture.makeSampledPipeline(fixedSampler: sampler), "The pipeline")
@@ -76,6 +77,7 @@ extension WebGPUDeviceTests {
         device.setTextures([GPUTextureBinding(texture: target, sampler: nil)])
         device.draw(vertexCount: 3, instanceCount: 1, firstVertex: 0, firstInstance: 0)
         device.endPass()
+
         try device.endFrame()
 
         let readbacks = [WebGPUReadback(earlier), WebGPUReadback(target)]
@@ -101,6 +103,7 @@ extension WebGPUDeviceTests {
     /// A 2 x 2 RGBA texture as a host makes it, with the usages a sampled render target needs.
     static func makeHostTexture(_ fixture: Fixture) throws(GPUError) -> WGPUTexture {
         let usage = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding
+
         var descriptor = WGPUTextureDescriptor()
         descriptor.usage = usage | WGPUTextureUsage_CopySrc | WGPUTextureUsage_CopyDst
         descriptor.dimension = WGPUTextureDimension_2D

@@ -152,6 +152,7 @@ struct WebGPUReadback {
         let height = UInt32(truncatingIfNeeded: texture.height)
         let bytesPerPixel = UInt32(truncatingIfNeeded: texture.format.bytesPerPixel)
         identifier = hostReadBack(texture.texture, width, height, bytesPerPixel)
+
         format = texture.format
         byteCount = texture.width * texture.height * texture.format.bytesPerPixel
     }

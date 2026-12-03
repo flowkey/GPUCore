@@ -75,9 +75,10 @@ extension WebGPUDeviceTests {
         let readback = WebGPUReadback(target)
         return {
             let pixels = readback.pixels
-            let edge = Fixture.pixel(pixels, x: 1, y: 1, width: 4)
             expect(Fixture.pixel(pixels, x: 0, y: 3, width: 4), equals: [0, 255, 0, 255], "Inside the triangle")
             expect(Fixture.pixel(pixels, x: 3, y: 0, width: 4), equals: [255, 0, 0, 255], "Outside the triangle")
+
+            let edge = Fixture.pixel(pixels, x: 1, y: 1, width: 4)
             expect(edge[0], in: 64 ... 191, "The edge's red")
             expect(edge[1], in: 64 ... 191, "The edge's green")
         }
@@ -92,11 +93,13 @@ extension WebGPUDeviceTests {
         let marked = GPUStencilFace(comparison: .notEqual, passOperation: .keep)
         let marking = GPUStencilState(writeMask: 0xFF, front: increment, back: increment)
         let testing = GPUStencilState(writeMask: 0, front: marked, back: marked)
+
         let markingPipeline = fixture.makeColorPipeline(colorOutput: .none, sampleCount: 1, stencil: marking)
         let testingPipeline = fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: testing)
 
         // Two triangles over the left half of clip space, then a triangle over all of it.
         let buffer = try fixture.makeVertexBuffer([-1, -1, 0, -1, -1, 1, 0, -1, 0, 1, -1, 1, -1, -1, 3, -1, -1, 3])
+
         try device.beginFrame()
         try device.beginPass(Fixture.pass(into: target, stencil: stencil, clearColor: Fixture.red))
         device.setPipeline(try required(markingPipeline, "The marking pipeline"))
@@ -120,6 +123,7 @@ extension WebGPUDeviceTests {
     static func aPipelineForOtherAttachmentsIsRefused(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let device = fixture.device
         let target = try fixture.requiredTarget(size: 2)
+
         let keep = GPUStencilFace(comparison: .always, passOperation: .keep)
         let keepingStencil = GPUStencilState(writeMask: 0, front: keep, back: keep)
         let multisampled = fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 4, stencil: nil)

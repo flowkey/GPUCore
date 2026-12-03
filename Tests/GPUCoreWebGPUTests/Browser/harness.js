@@ -28,9 +28,11 @@ function makeHarnessImports(bridge, device) {
         readBack(textureHandle, width, height, bytesPerPixel) {
             const rowByteCount = width * bytesPerPixel;
             const bytesPerRow = Math.ceil(rowByteCount / 256) * 256;
-            const buffer = device.createBuffer({ size: bytesPerRow * height, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+            const usage = GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST;
+            const buffer = device.createBuffer({ size: bytesPerRow * height, usage });
+            const texture = bridge.handles.get(textureHandle);
             const encoder = device.createCommandEncoder();
-            encoder.copyTextureToBuffer({ texture: bridge.handles.get(textureHandle) }, { buffer, bytesPerRow }, [width, height]);
+            encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [width, height]);
             device.queue.submit([encoder.finish()]);
 
             const identifier = readbacks.push(null) - 1;
@@ -38,14 +40,16 @@ function makeHarnessImports(bridge, device) {
                 const mapped = new Uint8Array(buffer.getMappedRange());
                 const packed = new Uint8Array(rowByteCount * height);
                 for (let row = 0; row < height; row += 1) {
-                    packed.set(mapped.subarray(row * bytesPerRow, row * bytesPerRow + rowByteCount), row * rowByteCount);
+                    const rowStart = row * bytesPerRow;
+                    packed.set(mapped.subarray(rowStart, rowStart + rowByteCount), row * rowByteCount);
                 }
 
                 readbacks[identifier] = packed;
                 buffer.unmap();
             });
 
-            bridge.pendingWork.push(mapping.catch((error) => fail(`Readback ${identifier} didn't map: ${error.message}`)));
+            const failure = (error) => fail(`Readback ${identifier} didn't map: ${error.message}`);
+            bridge.pendingWork.push(mapping.catch(failure));
             return identifier;
         },
 
@@ -70,10 +74,17 @@ function makeHarnessImports(bridge, device) {
             return 0;
         },
 
-        fd_fdstat_get: (descriptor, pointer) => { new Uint8Array(bridge.memory.buffer, pointer, 24).fill(0); return 0; },
+        fd_fdstat_get(descriptor, pointer) {
+            new Uint8Array(bridge.memory.buffer, pointer, 24).fill(0);
+            return 0;
+        },
+
         fd_seek: () => 70,
         fd_close: () => 0,
-        random_get: (pointer, count) => { crypto.getRandomValues(new Uint8Array(bridge.memory.buffer, pointer, count)); return 0; },
+        random_get(pointer, count) {
+            crypto.getRandomValues(new Uint8Array(bridge.memory.buffer, pointer, count));
+            return 0;
+        },
     };
 
     return { harness, wasi_snapshot_preview1: wasi };

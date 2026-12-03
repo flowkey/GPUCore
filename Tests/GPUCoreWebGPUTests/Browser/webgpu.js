@@ -108,7 +108,8 @@ export function makeBridge(device, canvas) {
         }
 
         if (u32(pointer + 60) !== 0) {
-            const sampleType = { 2: "float", 3: "unfilterable-float", 4: "depth", 5: "sint", 6: "uint" }[u32(pointer + 60)];
+            const sampleTypes = { 2: "float", 3: "unfilterable-float", 4: "depth", 5: "sint", 6: "uint" };
+            const sampleType = sampleTypes[u32(pointer + 60)];
             entry.texture = { sampleType, viewDimension: "2d", multisampled: u32(pointer + 68) !== 0 };
         }
 
@@ -199,7 +200,12 @@ export function makeBridge(device, canvas) {
         aspect: "all",
     });
 
-    const extent = (pointer) => ({ width: u32(pointer), height: u32(pointer + 4), depthOrArrayLayers: u32(pointer + 8) });
+    const extent = (pointer) => ({
+        width: u32(pointer),
+        height: u32(pointer + 4),
+        depthOrArrayLayers: u32(pointer + 8),
+    });
+
     const release = (handle) => handles.release(handle);
 
     bridge.env = {
@@ -253,9 +259,10 @@ export function makeBridge(device, canvas) {
             return handles.add(get(deviceHandle).createShaderModule({ code: string(source + 8) }));
         },
 
-        wgpuDeviceCreateBindGroupLayout: (deviceHandle, pointer) => handles.add(get(deviceHandle).createBindGroupLayout({
-            entries: array(u32(pointer + 16), u32(pointer + 12), 88, bindGroupLayoutEntry),
-        })),
+        wgpuDeviceCreateBindGroupLayout(deviceHandle, pointer) {
+            const entries = array(u32(pointer + 16), u32(pointer + 12), 88, bindGroupLayoutEntry);
+            return handles.add(get(deviceHandle).createBindGroupLayout({ entries }));
+        },
 
         wgpuDeviceCreatePipelineLayout: (deviceHandle, pointer) => handles.add(get(deviceHandle).createPipelineLayout({
             bindGroupLayouts: array(u32(pointer + 16), u32(pointer + 12), 4, (entry) => get(u32(entry))),
@@ -299,10 +306,10 @@ export function makeBridge(device, canvas) {
             }));
         },
 
-        wgpuCommandEncoderCopyBufferToBuffer(encoderHandle, source, sourceOffset, destination, destinationOffset, size) {
-            get(encoderHandle).copyBufferToBuffer(
-                get(source), Number(sourceOffset), get(destination), Number(destinationOffset), Number(size),
-            );
+        wgpuCommandEncoderCopyBufferToBuffer(encoder, source, sourceOffset, destination, destinationOffset, size) {
+            const from = [get(source), Number(sourceOffset)];
+            const to = [get(destination), Number(destinationOffset)];
+            get(encoder).copyBufferToBuffer(...from, ...to, Number(size));
         },
 
         wgpuCommandEncoderFinish: (encoderHandle) => handles.add(get(encoderHandle).finish()),
@@ -343,14 +350,18 @@ export function makeBridge(device, canvas) {
 
         wgpuRenderPassEncoderSetVertexBuffer(pass, slot, buffer, offset, size) {
             const byteCount = BigInt.asUintN(64, size);
-            get(pass).setVertexBuffer(slot, get(buffer), Number(offset), byteCount === wholeSize ? undefined : Number(byteCount));
+            const boundByteCount = byteCount === wholeSize ? undefined : Number(byteCount);
+            get(pass).setVertexBuffer(slot, get(buffer), Number(offset), boundByteCount);
         },
 
         wgpuRenderPassEncoderSetViewport: (pass, x, y, width, height, minDepth, maxDepth) => {
             get(pass).setViewport(x, y, width, height, minDepth, maxDepth);
         },
 
-        wgpuRenderPassEncoderSetScissorRect: (pass, x, y, width, height) => get(pass).setScissorRect(x, y, width, height),
+        wgpuRenderPassEncoderSetScissorRect(pass, x, y, width, height) {
+            get(pass).setScissorRect(x, y, width, height);
+        },
+
         wgpuRenderPassEncoderDraw: (pass, ...counts) => get(pass).draw(...counts),
         wgpuRenderPassEncoderEnd: (pass) => get(pass).end(),
 

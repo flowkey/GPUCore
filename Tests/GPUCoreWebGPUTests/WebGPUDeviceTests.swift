@@ -5,15 +5,26 @@ import GPUCoreWebGPU
 enum WebGPUDeviceTests {
     typealias Fixture = WebGPUTestFixture
 
-    static let all: [WebGPUDeviceTest] = [
+    static let all = [
+        drawingTests,
+        orderingTests,
+        mipmapTests,
+        passTests,
+        textureTests,
+        refusalTests,
+        skippedDrawTests,
+        actionTests,
+        surfaceTests,
+    ].flatMap { $0 }
+
+    static let drawingTests = [
         WebGPUDeviceTest(name: "uploadedPixelsReadBackInEveryFormat", record: uploadedPixelsReadBackInEveryFormat),
         WebGPUDeviceTest(name: "aPassClearsItsTargetForLaterReading", record: aPassClearsItsTargetForLaterReading),
         WebGPUDeviceTest(name: "aScissoredDrawCoversOnlyItsRectangle", record: aScissoredDrawCoversOnlyItsRectangle),
         WebGPUDeviceTest(name: "premultipliedColorBlendsOverTheTarget", record: premultipliedColorBlendsOverTheTarget),
         WebGPUDeviceTest(name: "aPassAreaClipsTheScissorButNotTheViewport", record: aPassAreaClipsTheScissor),
         WebGPUDeviceTest(name: "aLaterPassSamplesWhatAnEarlierOneDrew", record: aLaterPassSamplesAnEarlierOne),
-    ] + orderingTests + mipmapTests + passTests + textureTests + refusalTests + skippedDrawTests + actionTests
-        + surfaceTests
+    ]
 
     static func uploadedPixelsReadBackInEveryFormat(_ fixture: Fixture) throws(GPUError) -> () -> Void {
         let rgba = try required(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: .sampled), "The RGBA texture")
@@ -117,6 +128,7 @@ enum WebGPUDeviceTests {
         let usage: GPUTextureUsage = [.sampled, .renderTarget]
         let drawn = try required(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: usage), "The drawn texture")
         let target = try required(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: usage), "The target")
+
         let samplerDescriptor = GPUSamplerDescriptor(filtersLinearly: false, filtersMipmapsLinearly: false)
         let sampler = try required(device.makeSampler(samplerDescriptor), "The sampler")
         let pipeline = try required(fixture.makeSampledPipeline(fixedSampler: sampler), "The pipeline")
@@ -131,6 +143,7 @@ enum WebGPUDeviceTests {
         device.setTextures([GPUTextureBinding(texture: drawn, sampler: nil)])
         device.draw(vertexCount: 3, instanceCount: 1, firstVertex: 0, firstInstance: 0)
         device.endPass()
+
         try device.endFrame()
 
         let readback = WebGPUReadback(target)
