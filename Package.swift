@@ -5,6 +5,9 @@ import PackageDescription
 ///
 /// `GPUCORE_EMBEDDED=1` compiles the neutral module in Embedded mode. It leaves out everything that needs the full
 /// Swift runtime, which is the Vulkan backend, the shader plugin and the tests.
+///
+/// The Embedded standard library is built for macOS 14 and iOS 18, so an Embedded build for an Apple host targets
+/// those.
 let isEmbedded = Context.environment["GPUCORE_EMBEDDED"] == "1"
 
 let swiftSettings: [SwiftSetting] = isEmbedded ? [.enableExperimentalFeature("Embedded")] : []
@@ -41,7 +44,7 @@ let runtimeProducts: [Product] = [
 
 let package = Package(
     name: "GPUCore",
-    platforms: [.macOS(.v13), .iOS(.v15)],
+    platforms: isEmbedded ? [.macOS(.v14), .iOS(.v18)] : [.macOS(.v13), .iOS(.v15)],
     products: isEmbedded ? embeddedProducts : embeddedProducts + runtimeProducts,
     targets: isEmbedded ? embeddedTargets : embeddedTargets + runtimeTargets,
     swiftLanguageModes: [.v6]
