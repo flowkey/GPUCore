@@ -8,10 +8,11 @@ extension WebGPUTexture {
     ///
     /// The host's texture has one level and one sample. Its size and format are passed in, because a browser's bridge
     /// has no calls to ask a texture for them. It needs these WebGPU usages:
+    /// - texture binding, copy source and copy destination, for every color texture
     /// - render attachment, for a `renderTarget`
-    /// - texture binding, copy source and copy destination, for a `sampled` texture
     ///
-    /// Nil when the format isn't one this backend draws into, or a view can't be made.
+    /// A color texture is `sampled`, because a pass only draws into a texture that keeps what it draws. Nil for a
+    /// color texture that isn't sampled, a format this backend doesn't draw into, or a view that can't be made.
     public convenience init?(
         borrowing texture: WGPUTexture,
         width: Int,
@@ -19,11 +20,10 @@ extension WebGPUTexture {
         format: GPUTextureFormat,
         usage: GPUTextureUsage
     ) {
-        let drawsColor = format == .rgba8Unorm || format == .bgra8Unorm
+        let isSampledColor = (format == .rgba8Unorm || format == .bgra8Unorm) && usage.contains(.sampled)
         let isStencilTarget = format == .stencil8 && usage == .renderTarget
         guard
-            drawsColor || isStencilTarget,
-            usage.contains(.sampled) || usage.contains(.renderTarget),
+            isSampledColor || isStencilTarget,
             let webGPUFormat = format.webGPUFormat,
             let extentWidth = UInt32(exactly: width),
             let extentHeight = UInt32(exactly: height),

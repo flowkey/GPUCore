@@ -149,6 +149,13 @@ extension WebGPUDeviceTests {
         let alpha = WebGPUTexture(borrowing: hostTexture, width: 2, height: 2, format: .alpha8Unorm, usage: .sampled)
         let empty = WebGPUTexture(borrowing: hostTexture, width: 0, height: 2, format: .rgba8Unorm, usage: .sampled)
         let unused = WebGPUTexture(borrowing: hostTexture, width: 2, height: 2, format: .rgba8Unorm, usage: [])
+        let unsampled = WebGPUTexture(
+            borrowing: hostTexture,
+            width: 2,
+            height: 2,
+            format: .rgba8Unorm,
+            usage: .renderTarget
+        )
         let sampledStencil = WebGPUTexture(
             borrowing: hostTexture,
             width: 2,
@@ -160,6 +167,7 @@ extension WebGPUDeviceTests {
         expect(alpha == nil, "An alpha texture")
         expect(empty == nil, "A texture without width")
         expect(unused == nil, "A texture without usage")
+        expect(unsampled == nil, "A color render target that isn't sampled")
         expect(sampledStencil == nil, "A sampled stencil")
         return {}
     }
