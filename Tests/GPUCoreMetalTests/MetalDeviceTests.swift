@@ -59,8 +59,9 @@ import Testing
         let fixture = try #require(Fixture())
         let device = fixture.device
         let target = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
-        let blendingPipeline = fixture.makeColorPipeline(colorOutput: .premultipliedOver, sampleCount: 1, stencil: nil)
-        let pipeline = try #require(blendingPipeline)
+        let pipeline = try #require(
+            fixture.makeColorPipeline(colorOutput: .premultipliedOver, sampleCount: 1, stencil: nil)
+        )
 
         let buffer = try #require(device.makeBuffer(byteCount: 24))
         let corners: [Float] = [-1, -1, 3, -1, -1, 3]

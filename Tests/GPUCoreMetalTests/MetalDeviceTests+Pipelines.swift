@@ -12,17 +12,19 @@ extension MetalDeviceTests {
 
         let keep = GPUStencilFace(comparison: .always, passOperation: .keep)
         let keepingStencil = GPUStencilState(writeMask: 0, front: keep, back: keep)
-        let multisampledPipeline = fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 4, stencil: nil)
-        let stencilPipeline = fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: keepingStencil)
+        let multisampledPipeline = try #require(
+            fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 4, stencil: nil)
+        )
 
-        let multisampled = try #require(multisampledPipeline)
-        let stenciled = try #require(stencilPipeline)
+        let stencilPipeline = try #require(
+            fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: keepingStencil)
+        )
 
         let corners: [Float] = [-1, -1, 3, -1, -1, 3]
         let buffer = try #require(device.makeBuffer(byteCount: 24))
         corners.withUnsafeBytes { device.write($0, to: buffer, at: 0) }
 
-        for pipeline in [multisampled, stenciled] {
+        for pipeline in [multisampledPipeline, stencilPipeline] {
             try fixture.drawFrame(into: target, clearColor: Fixture.red, area: nil) {
                 device.setPipeline(pipeline)
                 device.setVertexBuffer(buffer, offset: 0, slot: 0)
@@ -62,10 +64,13 @@ extension MetalDeviceTests {
         let marking = GPUStencilState(writeMask: 0xFF, front: increment, back: increment)
         let testing = GPUStencilState(writeMask: 0, front: marked, back: marked)
 
-        let markingPipeline = fixture.makeColorPipeline(colorOutput: .none, sampleCount: 1, stencil: marking)
-        let testingPipeline = fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: testing)
-        let marker = try #require(markingPipeline)
-        let tester = try #require(testingPipeline)
+        let markingPipeline = try #require(
+            fixture.makeColorPipeline(colorOutput: .none, sampleCount: 1, stencil: marking)
+        )
+
+        let testingPipeline = try #require(
+            fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: testing)
+        )
 
         // Two triangles over the left half of clip space, then a triangle over all of it.
         let corners: [Float] = [-1, -1, 0, -1, -1, 1, 0, -1, 0, 1, -1, 1, -1, -1, 3, -1, -1, 3]
@@ -74,11 +79,11 @@ extension MetalDeviceTests {
 
         try device.beginFrame()
         try device.beginPass(Fixture.pass(into: target, stencil: stencil, clearColor: Fixture.red))
-        device.setPipeline(marker)
+        device.setPipeline(markingPipeline)
         device.setVertexBuffer(buffer, offset: 0, slot: 0)
         device.draw(vertexCount: 6, instanceCount: 1, firstVertex: 0, firstInstance: 0)
 
-        device.setPipeline(tester)
+        device.setPipeline(testingPipeline)
         setUniformColor(SIMD4(0, 1, 0, 1), on: device)
         device.draw(vertexCount: 3, instanceCount: 1, firstVertex: 6, firstInstance: 0)
         device.endPass()

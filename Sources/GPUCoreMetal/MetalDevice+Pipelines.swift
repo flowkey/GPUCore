@@ -100,12 +100,13 @@ extension MetalDevice {
         }
 
         return layout.attributes.allSatisfy { attribute in
-            let lastOffset = layout.stride - vertexByteCount(attribute.format)
-            return (0 ..< 31).contains(attribute.location) && attribute.offset >= 0 && attribute.offset <= lastOffset
+            let lastFittingOffset = layout.stride - attributeByteCount(attribute.format)
+            let offsetFits = attribute.offset >= 0 && attribute.offset <= lastFittingOffset
+            return (0 ..< 31).contains(attribute.location) && offsetFits
         }
     }
 
-    private static func vertexByteCount(_ format: GPUVertexFormat) -> Int {
+    private static func attributeByteCount(_ format: GPUVertexFormat) -> Int {
         switch format {
         case .float32x2: 8
         case .float32x3: 12

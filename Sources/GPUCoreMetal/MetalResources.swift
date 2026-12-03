@@ -46,7 +46,8 @@ public final class MetalTexture: GPUTexture {
     /// shaders.
     public init?(_ texture: any MTLTexture, sampledTexture: any MTLTexture, format: GPUTextureFormat, isSampled: Bool) {
         let isSampleable = texture.sampleCount == 1 && texture.usage.contains(.shaderRead) && format != .stencil8
-        guard texture.pixelFormat == format.metalPixelFormat, isSampleable || !isSampled else {
+        let samplingFits = isSampleable || !isSampled
+        guard texture.pixelFormat == format.metalPixelFormat, samplingFits else {
             return nil
         }
 
