@@ -84,7 +84,8 @@ public protocol GPUDevice: AnyObject {
 
     /// Uniforms for the next draws, in the vertex and fragment stages.
     ///
-    /// At most `GPUShaderInterface.maximumUniformByteCount` bytes.
+    /// At most `GPUShaderInterface.maximumUniformByteCount` bytes. The bytes after them read as zero, so a call with no
+    /// bytes zeroes every uniform.
     func setUniformBytes(_ bytes: UnsafeRawBufferPointer)
 
     /// The pixels clip space maps onto, in the pass target before any rotation of the drawable.
