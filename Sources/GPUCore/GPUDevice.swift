@@ -73,7 +73,10 @@ public protocol GPUDevice: AnyObject {
     ///
     /// At most `GPUShaderInterface.maximumUniformByteCount` bytes.
     func setUniformBytes(_ bytes: UnsafeRawBufferPointer)
-    /// In the pass target's pixels, before any rotation of the drawable. Clipped to the pass's area.
+    /// The pixels clip space maps onto, in the pass target before any rotation of the drawable.
+    ///
+    /// It isn't clipped to the pass's area, so vertices in the clip space of the whole target land where they belong
+    /// in a pass that draws only part of it.
     func setViewport(_ rect: GPUPixelRect)
     /// In the pass target's pixels, before any rotation of the drawable. Clipped to the pass's area.
     func setScissor(_ rect: GPUPixelRect)

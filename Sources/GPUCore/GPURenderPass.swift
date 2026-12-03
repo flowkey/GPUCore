@@ -1,7 +1,7 @@
 /// One render pass: what it draws into, and how it starts.
 ///
 /// The stencil, when there is one, is cleared to 0 at the start and discarded at the end, as is a multisampled color.
-/// Viewport and scissor start as the pass's area.
+/// The viewport starts as the whole target and the scissor as the pass's area.
 public struct GPURenderPass<Texture, Drawable> {
     public var target: GPURenderTarget<Texture, Drawable>
     /// A multisampled render target the pass draws into, resolved into `target` at its end.
