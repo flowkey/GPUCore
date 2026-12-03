@@ -20,8 +20,7 @@ extension WebGPUDevice {
     ) -> (view: WGPUTextureView?, size: GPUPixelSize, format: GPUTextureFormat) {
         switch target {
         case .texture(let texture):
-            let keepsColor = texture.isSampled && texture.sampleCount == 1 && texture.format != .stencil8
-            let view = keepsColor ? texture.attachmentView : nil
+            let view = texture.isSampled ? texture.attachmentView : nil
             return (view, GPUPixelSize(width: texture.width, height: texture.height), texture.format)
 
         case .drawable(let drawable):
