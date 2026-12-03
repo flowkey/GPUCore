@@ -93,18 +93,20 @@ const page = await openPage(`http://127.0.0.1:${server.address().port}/`);
 console.log("Waiting for the page, at most two minutes.");
 const timeout = setTimeout(() => {
     console.log("The page didn't finish within two minutes.");
-    failedCount += 1;
     finish();
 }, 120_000);
 
 await finished;
 clearTimeout(timeout);
-page.close();
-browser.kill();
-await once(browser, "exit");
-server.close();
-await rm(profile, { recursive: true, force: true, maxRetries: 10 });
-
 const completed = testCount > 0 && finishedCount >= testCount;
 console.log(`${finishedCount - failedCount} of ${testCount} passed`);
+
+page.close();
+if (browser.exitCode === null && browser.signalCode === null) {
+    browser.kill();
+    await once(browser, "exit");
+}
+
+server.close();
+await rm(profile, { recursive: true, force: true, maxRetries: 10 }).catch(() => {});
 process.exit(completed && failedCount === 0 ? 0 : 1);

@@ -1,4 +1,4 @@
-// Runs the module's device tests on the browser's GPU and posts each result to the server as it finishes.
+// Runs the module's device tests on the browser's GPU and logs each result for the runner as it finishes.
 //
 // A test fails on a failed expectation, a trap, a readback that doesn't map, and any WebGPU error, whether caught by
 // the error scopes around the test or reported to `onuncapturederror`.
@@ -60,6 +60,7 @@ function makeHarnessImports(bridge, device) {
         },
     };
 
+    const seekIsUnsupported = 70; // WASI's ESPIPE
     const wasi = {
         fd_write(descriptor, vectors, vectorCount, writtenPointer) {
             const view = new DataView(bridge.memory.buffer);
@@ -79,7 +80,7 @@ function makeHarnessImports(bridge, device) {
             return 0;
         },
 
-        fd_seek: () => 70,
+        fd_seek: () => seekIsUnsupported,
         fd_close: () => 0,
         random_get(pointer, count) {
             crypto.getRandomValues(new Uint8Array(bridge.memory.buffer, pointer, count));
