@@ -45,15 +45,18 @@ extension WebGPUDevice {
             return
         }
 
-        let slotBindings = textureBindings.prefix(pipeline.fixedSamplers.count)
-        let samplers = zip(slotBindings, pipeline.fixedSamplers).compactMap { $1 ?? $0.sampler }
-        let texturesCanBeSampled = slotBindings.allSatisfy { $0.texture.isSampled && $0.texture !== pass.targetTexture }
+        let bindingsInSlots = textureBindings.prefix(pipeline.fixedSamplers.count)
+        let samplers = zip(bindingsInSlots, pipeline.fixedSamplers).compactMap { $1 ?? $0.sampler }
+        let texturesCanBeSampled = bindingsInSlots.allSatisfy {
+            $0.texture.isSampled && $0.texture !== pass.targetTexture
+        }
+
         if samplers.count < pipeline.fixedSamplers.count || !texturesCanBeSampled {
             return
         }
 
         let bindings = samplers.indices.flatMap { slot in
-            Self.slotBindings(slot: slot, view: slotBindings[slot].texture.view, sampler: samplers[slot].sampler)
+            Self.slotBindings(slot: slot, view: bindingsInSlots[slot].texture.view, sampler: samplers[slot].sampler)
         }
 
         guard let bindGroup = CWebGPUCreateBindGroup(device, layout, bindings.count, bindings) else {

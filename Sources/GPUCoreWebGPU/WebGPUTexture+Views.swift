@@ -4,7 +4,7 @@ import GPUCore
 
 /// Textures the host made, such as a canvas's.
 extension WebGPUTexture {
-    /// A texture over the host's `texture`, which it holds a reference to until it goes.
+    /// A texture over the host's `texture`, which it adds a reference to and releases when it is deinitialized.
     ///
     /// The host's texture has one level and one sample. Its size and format are passed in, because a browser's bridge
     /// has no calls to ask a texture for them. It needs these WebGPU usages:
