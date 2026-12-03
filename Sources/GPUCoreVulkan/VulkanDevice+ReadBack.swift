@@ -36,6 +36,13 @@ extension VulkanDevice {
             )
 
             transition(texture, to: VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, in: commandBuffer)
+
+            // Waiting for the queue makes the copy visible to the device only, so the host's read needs a barrier.
+            let transfer = VK_PIPELINE_STAGE_TRANSFER_BIT.rawValue
+            let host = VK_PIPELINE_STAGE_HOST_BIT.rawValue
+            let transferWrite = VK_ACCESS_TRANSFER_WRITE_BIT.rawValue
+            let hostRead = VK_ACCESS_HOST_READ_BIT.rawValue
+            memoryBarrier(commandBuffer, from: (transfer, transferWrite), to: (host, hostRead))
         }
 
         guard finished else {
