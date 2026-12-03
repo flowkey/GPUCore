@@ -67,8 +67,8 @@ struct MetalTestFixture {
         vertexBuffers: [GPUVertexBufferLayout],
         textureSlots: [GPUTextureSlot<MetalSampler>],
         colorOutput: GPUColorOutput,
-        sampleCount: Int = 1,
-        stencil: GPUStencilState? = nil
+        sampleCount: Int,
+        stencil: GPUStencilState?
     ) -> MetalPipeline? {
         let descriptor = GPUPipelineDescriptor(
             library: library,
@@ -86,11 +86,7 @@ struct MetalTestFixture {
     }
 
     /// A pipeline drawing 2D positions from vertex buffer 0 in the uniform color.
-    func makeColorPipeline(
-        colorOutput: GPUColorOutput,
-        sampleCount: Int = 1,
-        stencil: GPUStencilState? = nil
-    ) -> MetalPipeline? {
+    func makeColorPipeline(colorOutput: GPUColorOutput, sampleCount: Int, stencil: GPUStencilState?) -> MetalPipeline? {
         let position = GPUVertexAttribute(location: 0, format: .float32x2, offset: 0)
         let layout = GPUVertexBufferLayout(stride: 8, stepsPerInstance: false, attributes: [position])
         return makePipeline(
@@ -111,7 +107,9 @@ struct MetalTestFixture {
             fragmentFunction: "sampled",
             vertexBuffers: [],
             textureSlots: [GPUTextureSlot(fixedSampler: fixedSampler)],
-            colorOutput: .replace
+            colorOutput: .replace,
+            sampleCount: 1,
+            stencil: nil
         )
     }
 

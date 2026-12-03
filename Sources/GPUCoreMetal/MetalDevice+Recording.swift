@@ -52,18 +52,24 @@ extension MetalDevice {
         }
     }
 
+    /// Binds `maximumUniformByteCount` bytes, zero after `bytes`, as Metal aborts a draw whose shader reads past them.
     public func setUniformBytes(_ bytes: UnsafeRawBufferPointer) {
-        guard
-            let encoder = frame?.pass?.encoder,
-            let baseAddress = bytes.baseAddress,
-            bytes.count <= GPUShaderInterface.maximumUniformByteCount
-        else {
+        let byteCount = GPUShaderInterface.maximumUniformByteCount
+        guard let encoder = frame?.pass?.encoder, bytes.count <= byteCount else {
             return
         }
 
-        let uniformBufferIndex = GPUShaderInterface.metalUniformBufferIndex
-        encoder.setVertexBytes(baseAddress, length: bytes.count, index: uniformBufferIndex)
-        encoder.setFragmentBytes(baseAddress, length: bytes.count, index: uniformBufferIndex)
+        withUnsafeTemporaryAllocation(byteCount: byteCount, alignment: 16) { uniforms in
+            uniforms.initializeMemory(as: UInt8.self, repeating: 0)
+            uniforms.copyMemory(from: bytes)
+            guard let baseAddress = uniforms.baseAddress else {
+                return
+            }
+
+            let uniformBufferIndex = GPUShaderInterface.metalUniformBufferIndex
+            encoder.setVertexBytes(baseAddress, length: byteCount, index: uniformBufferIndex)
+            encoder.setFragmentBytes(baseAddress, length: byteCount, index: uniformBufferIndex)
+        }
     }
 
     /// Clip space covers the viewport, which may reach past the pass's area. The scissor keeps draws inside the area.

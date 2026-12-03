@@ -41,6 +41,7 @@ extension MetalDeviceTests {
         let renderTargetOnly = try #require(fixture.makeTexture(size: 4, format: .rgba8Unorm, usage: .renderTarget))
         let sampledOnly = try #require(fixture.makeTexture(size: 4, format: .rgba8Unorm, usage: .sampled))
         let smallStencil = try #require(fixture.makeTexture(size: 2, format: .stencil8, usage: .renderTarget))
+
         let otherFormatDescriptor = GPUTextureDescriptor(
             width: 4,
             height: 4,
@@ -87,7 +88,7 @@ extension MetalDeviceTests {
         let fixture = try #require(Fixture())
         let device = fixture.device
         let target = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
-        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace))
+        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: nil))
 
         let corners: [Float] = [-1, -1, 3, -1, -1, 3]
         let buffer = try #require(device.makeBuffer(byteCount: 24))
@@ -115,7 +116,7 @@ extension MetalDeviceTests {
         let fixture = try #require(Fixture())
         let device = fixture.device
         let target = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
-        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace))
+        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: nil))
 
         // The unaligned write would move the triangle's corners, and the unaligned copy would fill `copied`.
         let corners: [Float] = [-1, -1, 3, -1, -1, 3]

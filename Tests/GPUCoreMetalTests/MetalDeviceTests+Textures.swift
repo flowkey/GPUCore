@@ -11,6 +11,7 @@ extension MetalDeviceTests {
         let device = fixture.device
         let image = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: .sampled))
         let target = try #require(fixture.makeTexture(size: 4, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
+
         let blackThenWhite = Fixture.repeated([0, 0, 0, 255, 255, 255, 255, 255], count: 2)
         blackThenWhite.withUnsafeBytes { device.replacePixels(of: image, with: $0, bytesPerRow: 8) }
 
@@ -80,6 +81,53 @@ extension MetalDeviceTests {
         #expect(MetalTexture(readable, sampledTexture: readable, format: .rgba8Unorm, isSampled: true) != nil)
         #expect(MetalTexture(readable, sampledTexture: readable, format: .bgra8Unorm, isSampled: true) == nil)
         #expect(MetalTexture(unreadable, sampledTexture: unreadable, format: .rgba8Unorm, isSampled: true) == nil)
+    }
+
+    @Test func wrappedAttachmentsThatAreNoRenderTargetsAreRefused() throws {
+        let fixture = try #require(Fixture())
+        let device = fixture.device
+        let target = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
+        let stencil = try #require(Self.shaderReadTexture(on: device.device, format: .stencil8, sampleCount: 1))
+        let color = try #require(Self.shaderReadTexture(on: device.device, format: .rgba8Unorm, sampleCount: 4))
+
+        let unsampledStencil = MetalTexture(stencil, sampledTexture: stencil, format: .stencil8, isSampled: false)
+        let sampledStencil = MetalTexture(stencil, sampledTexture: stencil, format: .stencil8, isSampled: true)
+        let multisampledColor = MetalTexture(color, sampledTexture: color, format: .rgba8Unorm, isSampled: false)
+        #expect(sampledStencil == nil)
+
+        let stencilPass = Fixture.pass(into: target, stencil: try #require(unsampledStencil), clearColor: Fixture.red)
+        let multisampledPass = GPURenderPass<MetalTexture, MetalDrawable>(
+            target: .texture(target),
+            multisampledColor: try #require(multisampledColor),
+            stencil: nil,
+            clearColor: Fixture.red,
+            area: nil
+        )
+
+        try device.beginFrame()
+        for pass in [stencilPass, multisampledPass] {
+            #expect(throws: GPUError.invalidUse) { try device.beginPass(pass) }
+        }
+
+        try device.endFrame()
+    }
+
+    /// A texture 2 pixels square that shaders read, made by another renderer without render-target usage.
+    private static func shaderReadTexture(
+        on device: any MTLDevice,
+        format: MTLPixelFormat,
+        sampleCount: Int
+    ) -> (any MTLTexture)? {
+        let descriptor = MTLTextureDescriptor()
+        descriptor.textureType = sampleCount == 1 ? .type2D : .type2DMultisample
+        descriptor.pixelFormat = format
+        descriptor.width = 2
+        descriptor.height = 2
+        descriptor.sampleCount = sampleCount
+        descriptor.usage = .shaderRead
+        descriptor.storageMode = .private
+
+        return device.makeTexture(descriptor: descriptor)
     }
 }
 #endif

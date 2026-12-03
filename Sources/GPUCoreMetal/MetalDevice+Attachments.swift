@@ -10,8 +10,8 @@ extension MetalDevice {
     /// memoryless on iOS and keeps nothing after the pass.
     ///
     /// The other attachments fit when:
-    /// - A multisampled color has 4 samples and the target's format and size.
-    /// - A stencil is `stencil8`, of the target's size, with as many samples as the color it draws with.
+    /// - A multisampled color is a render target with 4 samples and the target's format and size.
+    /// - A stencil is a `stencil8` render target of the target's size, with as many samples as the color it draws with.
     static func attachmentsFit(_ pass: GPURenderPass<MetalTexture, MetalDrawable>) -> Bool {
         let (targetWidth, targetHeight, targetKeepsPixels) = switch pass.target {
         case .texture(let texture): (texture.width, texture.height, texture.isSampled && texture.isRenderTarget)
@@ -22,13 +22,15 @@ extension MetalDevice {
 
         let multisampledColorFits = pass.multisampledColor.map { multisampledColor in
             let sizeFits = multisampledColor.width == targetWidth && multisampledColor.height == targetHeight
-            return sizeFits && multisampledColor.sampleCount == 4 && multisampledColor.format == targetFormat
+            let formatFits = multisampledColor.sampleCount == 4 && multisampledColor.format == targetFormat
+            return sizeFits && formatFits && multisampledColor.isRenderTarget
         } ?? true
 
         let colorSampleCount = pass.multisampledColor?.sampleCount ?? 1
         let stencilFits = pass.stencil.map { stencil in
             let sizeFits = stencil.width == targetWidth && stencil.height == targetHeight
-            return sizeFits && stencil.format == .stencil8 && stencil.sampleCount == colorSampleCount
+            let formatFits = stencil.format == .stencil8 && stencil.sampleCount == colorSampleCount
+            return sizeFits && formatFits && stencil.isRenderTarget
         } ?? true
 
         return targetKeepsPixels && multisampledColorFits && stencilFits

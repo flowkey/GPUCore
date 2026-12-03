@@ -36,7 +36,7 @@ import Testing
         let fixture = try #require(Fixture())
         let device = fixture.device
         let target = try #require(fixture.makeTexture(size: 4, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
-        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace))
+        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: nil))
 
         let corners: [Float] = [-1, -1, 3, -1, -1, 3]
         let buffer = try #require(device.makeBuffer(byteCount: 24))
@@ -59,7 +59,9 @@ import Testing
         let fixture = try #require(Fixture())
         let device = fixture.device
         let target = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
-        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .premultipliedOver))
+        let pipeline = try #require(
+            fixture.makeColorPipeline(colorOutput: .premultipliedOver, sampleCount: 1, stencil: nil)
+        )
 
         let buffer = try #require(device.makeBuffer(byteCount: 24))
         let corners: [Float] = [-1, -1, 3, -1, -1, 3]
@@ -79,11 +81,33 @@ import Testing
         #expect(alpha == 255)
     }
 
+    @Test func uniformBytesShorterThanTheShaderReadsAreZeroPadded() throws {
+        let fixture = try #require(Fixture())
+        let device = fixture.device
+        let target = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
+        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: nil))
+
+        let corners: [Float] = [-1, -1, 3, -1, -1, 3]
+        let buffer = try #require(device.makeBuffer(byteCount: 24))
+        corners.withUnsafeBytes { device.write($0, to: buffer, at: 0) }
+
+        // The shader reads four floats. Only the first, red, is given.
+        let red: [Float] = [1]
+        try fixture.drawFrame(into: target, clearColor: Fixture.transparent, area: nil) {
+            device.setPipeline(pipeline)
+            device.setVertexBuffer(buffer, offset: 0, slot: 0)
+            red.withUnsafeBytes { device.setUniformBytes($0) }
+            device.draw(vertexCount: 3, instanceCount: 1, firstVertex: 0, firstInstance: 0)
+        }
+
+        #expect(device.readPixels(of: target) == Fixture.repeated([255, 0, 0, 0], count: 4))
+    }
+
     @Test func aGrownBufferKeepsTheContentsCopiedIntoIt() throws {
         let fixture = try #require(Fixture())
         let device = fixture.device
         let target = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
-        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace))
+        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: nil))
 
         let small = try #require(device.makeBuffer(byteCount: 24))
         let corners: [Float] = [-1, -1, 3, -1, -1, 3]

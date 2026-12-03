@@ -9,7 +9,7 @@ extension MetalDeviceTests {
         let fixture = try #require(Fixture())
         let device = fixture.device
         let target = try #require(fixture.makeTexture(size: 4, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
-        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace))
+        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: nil))
 
         // Two triangles over the right half of clip space, then a triangle over all of it.
         let corners: [Float] = [0, -1, 1, -1, 0, 1, 1, -1, 1, 1, 0, 1, -1, -1, 3, -1, -1, 3]

@@ -20,7 +20,9 @@ extension MetalDeviceTests {
                 fragmentFunction: "sampled",
                 vertexBuffers: [],
                 textureSlots: [GPUTextureSlot(fixedSampler: sampler)],
-                colorOutput: .replace
+                colorOutput: .replace,
+                sampleCount: 1,
+                stencil: nil
             )
         )
 

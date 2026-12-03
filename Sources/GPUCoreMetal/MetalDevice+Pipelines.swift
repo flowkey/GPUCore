@@ -7,8 +7,11 @@ extension MetalDevice {
     /// Nil for vertex buffers or texture slots Metal has no room for, and for strides that aren't positive
     /// multiples of 4.
     public func makePipeline(_ descriptor: GPUPipelineDescriptor<MetalShaderLibrary, MetalSampler>) -> MetalPipeline? {
+        if descriptor.colorFormat == .stencil8 {
+            return nil
+        }
+
         guard
-            descriptor.colorFormat != .stencil8,
             descriptor.sampleCount == 1 || descriptor.sampleCount == 4,
             descriptor.vertexBuffers.count <= GPUShaderInterface.metalUniformBufferIndex,
             descriptor.vertexBuffers.allSatisfy({ Self.layoutIsValid($0) }),
@@ -86,13 +89,30 @@ extension MetalDevice {
     /// Metal binds 16 samplers per stage on every GPU it runs on, and each texture slot takes one.
     static let maximumTextureSlotCount = 16
 
-    /// Whether the stride is a positive multiple of 4 and the attributes are within Metal's 31 locations.
+    /// Whether the stride is a positive multiple of 4, and each attribute lies within the stride at one of Metal's 31
+    /// locations.
     ///
-    /// Metal's descriptor arrays trap on any other location.
+    /// Metal's descriptor arrays trap on any other location. An attribute past the stride would make draws read past
+    /// the bytes `draw` checks the bound buffers for.
     private static func layoutIsValid(_ layout: GPUVertexBufferLayout) -> Bool {
-        let strideIsValid = layout.stride > 0 && layout.stride % 4 == 0
-        let attributesFit = layout.attributes.allSatisfy { (0 ..< 31).contains($0.location) && $0.offset >= 0 }
-        return strideIsValid && attributesFit
+        guard layout.stride > 0, layout.stride % 4 == 0 else {
+            return false
+        }
+
+        return layout.attributes.allSatisfy { attribute in
+            let lastFittingOffset = layout.stride - attributeByteCount(attribute.format)
+            let offsetFits = attribute.offset >= 0 && attribute.offset <= lastFittingOffset
+            return (0 ..< 31).contains(attribute.location) && offsetFits
+        }
+    }
+
+    private static func attributeByteCount(_ format: GPUVertexFormat) -> Int {
+        switch format {
+        case .float32x2: 8
+        case .float32x3: 12
+        case .float32x4: 16
+        case .uint32: 4
+        }
     }
 
     private static func vertexFormat(_ format: GPUVertexFormat) -> MTLVertexFormat {

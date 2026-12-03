@@ -72,8 +72,11 @@ extension MetalDevice {
     public func replacePixels(of texture: MetalTexture, with pixels: UnsafeRawBufferPointer, bytesPerRow: Int) {
         let bytesPerPixel = texture.format.bytesPerPixel
         let (packedBytesPerRow, overflowed) = texture.width.multipliedReportingOverflow(by: bytesPerPixel)
+        if overflowed {
+            return
+        }
+
         guard
-            !overflowed,
             texture.isSampled,
             bytesPerRow % bytesPerPixel == 0,
             pixels.holdsRows(texture.height, bytesPerRow: bytesPerRow, packedBytesPerRow: packedBytesPerRow)

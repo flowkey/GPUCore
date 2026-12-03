@@ -151,11 +151,9 @@ extension MetalDevice {
 
         setViewport(wholeTarget)
         setScissor(area)
-        Self.zeroUniformBytes.withUnsafeBytes { setUniformBytes($0) }
+        // Metal aborts a draw whose shaders read uniforms that were never set.
+        setUniformBytes(UnsafeRawBufferPointer(start: nil, count: 0))
     }
-
-    /// Bound at the start of each pass, as Metal aborts a draw whose shaders read uniforms that were never set.
-    private static let zeroUniformBytes = [UInt8](repeating: 0, count: GPUShaderInterface.maximumUniformByteCount)
 
     public func endPass() {
         frame?.pass?.encoder.endEncoding()

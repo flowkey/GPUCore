@@ -6,9 +6,9 @@ import QuartzCore
 /// `GPUDevice` over Metal.
 ///
 /// Command buffers retain what they use, so released resources live until their frames have finished without any
-/// bookkeeping here. Transfers go into a command buffer of their own, committed before the next frame's. Buffer
-/// writes are staged through `UploadQueue`. Every other transfer gets a blit encoder of its own, so Metal keeps
-/// dependent transfers in call order.
+/// bookkeeping here. Transfers go into a command buffer of their own, committed before the next frame's. Buffer writes
+/// and copies and pixel uploads are staged through `UploadQueue`. Texture copies, mipmaps and readbacks each get a blit
+/// encoder of their own after the staged uploads, so Metal keeps dependent transfers in call order.
 public final class MetalDevice: GPUDevice {
     public let device: any MTLDevice
     public let queue: any MTLCommandQueue
@@ -70,8 +70,9 @@ public final class MetalDevice: GPUDevice {
             frame.commandBuffer.waitUntilCompleted()
         }
 
-        collectFinishedFrames()
+        // Before the actions run, which may submit frames whose chunks are still in use.
         uploads.reclaim(finishedSerial: submittedSerial &+ 1, release: { _ in })
+        collectFinishedFrames()
     }
 
     public var frameTimes: GPUFrameTimes? {

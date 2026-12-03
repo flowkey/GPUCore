@@ -9,16 +9,22 @@ extension MetalDeviceTests {
         let fixture = try #require(Fixture())
         let device = fixture.device
         let target = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
+
         let keep = GPUStencilFace(comparison: .always, passOperation: .keep)
         let keepingStencil = GPUStencilState(writeMask: 0, front: keep, back: keep)
-        let multisampled = try #require(fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 4))
-        let stenciled = try #require(fixture.makeColorPipeline(colorOutput: .replace, stencil: keepingStencil))
+        let multisampledPipeline = try #require(
+            fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 4, stencil: nil)
+        )
+
+        let stencilPipeline = try #require(
+            fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: keepingStencil)
+        )
 
         let corners: [Float] = [-1, -1, 3, -1, -1, 3]
         let buffer = try #require(device.makeBuffer(byteCount: 24))
         corners.withUnsafeBytes { device.write($0, to: buffer, at: 0) }
 
-        for pipeline in [multisampled, stenciled] {
+        for pipeline in [multisampledPipeline, stencilPipeline] {
             try fixture.drawFrame(into: target, clearColor: Fixture.red, area: nil) {
                 device.setPipeline(pipeline)
                 device.setVertexBuffer(buffer, offset: 0, slot: 0)
@@ -28,6 +34,23 @@ extension MetalDeviceTests {
 
             #expect(device.readPixels(of: target) == Fixture.repeated([255, 0, 0, 255], count: 4))
         }
+    }
+
+    @Test func anAttributeReachingPastItsStrideIsRefused() throws {
+        let fixture = try #require(Fixture())
+        let position = GPUVertexAttribute(location: 0, format: .float32x4, offset: 8)
+        let layout = GPUVertexBufferLayout(stride: 8, stepsPerInstance: false, attributes: [position])
+        let pipeline = fixture.makePipeline(
+            vertexFunction: "positioned",
+            fragmentFunction: "uniformColor",
+            vertexBuffers: [layout],
+            textureSlots: [],
+            colorOutput: .replace,
+            sampleCount: 1,
+            stencil: nil
+        )
+
+        #expect(pipeline == nil)
     }
 
     @Test func theStencilKeepsDrawsToWhereEarlierDrawsMarkedIt() throws {
@@ -40,8 +63,14 @@ extension MetalDeviceTests {
         let marked = GPUStencilFace(comparison: .notEqual, passOperation: .keep)
         let marking = GPUStencilState(writeMask: 0xFF, front: increment, back: increment)
         let testing = GPUStencilState(writeMask: 0, front: marked, back: marked)
-        let markingPipeline = try #require(fixture.makeColorPipeline(colorOutput: .none, stencil: marking))
-        let testingPipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace, stencil: testing))
+
+        let markingPipeline = try #require(
+            fixture.makeColorPipeline(colorOutput: .none, sampleCount: 1, stencil: marking)
+        )
+
+        let testingPipeline = try #require(
+            fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: testing)
+        )
 
         // Two triangles over the left half of clip space, then a triangle over all of it.
         let corners: [Float] = [-1, -1, 0, -1, -1, 1, 0, -1, 0, 1, -1, 1, -1, -1, 3, -1, -1, 3]

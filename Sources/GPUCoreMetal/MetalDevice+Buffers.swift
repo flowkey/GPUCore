@@ -88,7 +88,7 @@ extension MetalDevice {
         uploads.flush(frameSerial: submittedSerial &+ 1) { operation in
             switch operation {
             case .copyFromStaging(let chunk, let sourceOffset, let destination, let destinationOffset, let byteCount):
-                let staged = MetalStagedCopy(
+                let stagedCopy = MetalStagedCopy(
                     chunk: chunk,
                     sourceOffset: sourceOffset,
                     destination: destination,
@@ -96,7 +96,9 @@ extension MetalDevice {
                     byteCount: byteCount
                 )
 
-                encoder.map { staged.encode(in: $0) }
+                if let encoder {
+                    stagedCopy.encode(in: encoder)
+                }
 
             case .copyBuffer(.buffer(let source), .buffer(let destination), let byteCount):
                 encoder?.copy(
