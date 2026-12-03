@@ -43,7 +43,10 @@ import Testing
         }
 
         // The submitted frame must have finished for the next frame to run the action.
-        while test.device.slots.contains(where: { $0.hasFinished == false }) {}
+        for slot in test.device.slots {
+            #expect(slot.waitUntilFinished() == VK_SUCCESS)
+        }
+
         try Self.clear(firstTarget, to: green, on: test.device)
 
         #expect(actionDrew)
