@@ -13,13 +13,15 @@ struct WebGPUAttachmentFormats: Equatable {
 extension WebGPUDevice {
     /// The view a pass draws into for `target`, its size and its format.
     ///
-    /// The view is nil for a texture that isn't a single-sampled render target.
+    /// The view is nil unless a texture is a single-sampled color texture that is both sampled and a render target.
+    /// A render target alone is an attachment each pass clears and discards, so it keeps nothing a pass draws.
     static func attachment(
         of target: GPURenderTarget<WebGPUTexture, WebGPUDrawable>
     ) -> (view: WGPUTextureView?, size: GPUPixelSize, format: GPUTextureFormat) {
         switch target {
         case .texture(let texture):
-            let view = texture.sampleCount == 1 ? texture.attachmentView : nil
+            let keepsColor = texture.isSampled && texture.sampleCount == 1 && texture.format != .stencil8
+            let view = keepsColor ? texture.attachmentView : nil
             return (view, GPUPixelSize(width: texture.width, height: texture.height), texture.format)
 
         case .drawable(let drawable):

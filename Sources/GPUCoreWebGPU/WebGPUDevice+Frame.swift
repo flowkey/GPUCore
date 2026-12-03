@@ -58,8 +58,9 @@ extension WebGPUDevice {
 
     /// Throws `invalidUse` when an attachment doesn't fit the target.
     ///
-    /// A texture target is a single-sampled render target. A multisampled color has 4 samples and the target's size
-    /// and format. A stencil is `stencil8`, of the target's size, with as many samples as the color it draws with.
+    /// A texture target is a single-sampled color texture that is both sampled and a render target. A multisampled
+    /// color has 4 samples and the target's size and format. A stencil is `stencil8`, of the target's size, with as
+    /// many samples as the color it draws with.
     public func beginPass(_ pass: GPURenderPass<WebGPUTexture, WebGPUDrawable>) throws(GPUError) {
         let (targetView, targetSize, targetFormat) = Self.attachment(of: pass.target)
         let colorSampleCount = pass.multisampledColor == nil ? 1 : 4
