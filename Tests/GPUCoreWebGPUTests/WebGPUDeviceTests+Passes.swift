@@ -70,11 +70,12 @@ extension WebGPUDeviceTests {
 
         try device.beginFrame()
         try device.beginPass(renderPass)
+
         device.setPipeline(pipeline)
         device.setVertexBuffer(buffer, offset: 0, slot: 0)
         setUniformColor(SIMD4(0, 1, 0, 1), on: device)
-
         device.draw(vertexCount: 3, instanceCount: 1, firstVertex: 0, firstInstance: 0)
+
         device.endPass()
         try device.endFrame()
 
@@ -108,6 +109,7 @@ extension WebGPUDeviceTests {
 
         try device.beginFrame()
         try device.beginPass(Fixture.pass(into: target, stencil: stencil, clearColor: Fixture.red))
+
         device.setPipeline(try required(markingPipeline, "The marking pipeline"))
         device.setVertexBuffer(buffer, offset: 0, slot: 0)
         device.draw(vertexCount: 6, instanceCount: 1, firstVertex: 0, firstInstance: 0)
@@ -115,6 +117,7 @@ extension WebGPUDeviceTests {
         device.setPipeline(try required(testingPipeline, "The testing pipeline"))
         setUniformColor(SIMD4(0, 1, 0, 1), on: device)
         device.draw(vertexCount: 3, instanceCount: 1, firstVertex: 6, firstInstance: 0)
+
         device.endPass()
         try device.endFrame()
 

@@ -156,6 +156,7 @@ extension WebGPUDeviceTests {
             format: .rgba8Unorm,
             usage: .renderTarget
         )
+
         let sampledStencil = WebGPUTexture(
             borrowing: hostTexture,
             width: 2,
@@ -169,6 +170,7 @@ extension WebGPUDeviceTests {
         expect(unused == nil, "A texture without usage")
         expect(unsampled == nil, "A color render target that isn't sampled")
         expect(sampledStencil == nil, "A sampled stencil")
+
         return {}
     }
 

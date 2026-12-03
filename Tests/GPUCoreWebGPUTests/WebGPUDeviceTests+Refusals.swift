@@ -123,30 +123,47 @@ extension WebGPUDeviceTests {
         let device = fixture.device
         let target = try fixture.requiredTarget(size: 4)
 
-        let renderTargetOnly = fixture.makeTexture(size: 4, format: .rgba8Unorm, usage: .renderTarget)
-        let stencilTarget = fixture.makeTexture(size: 4, format: .stencil8, usage: .renderTarget)
-        let sampledOnly = fixture.makeTexture(size: 4, format: .rgba8Unorm, usage: .sampled)
-        let smallStencil = fixture.makeTexture(size: 2, format: .stencil8, usage: .renderTarget)
-        let otherFormat = device.makeTexture(descriptor(format: .bgra8Unorm, sampleCount: 4, usage: .renderTarget))
+        let renderTargetOnly = try required(
+            fixture.makeTexture(size: 4, format: .rgba8Unorm, usage: .renderTarget),
+            "Render target only"
+        )
 
-        let passes = [
-            Fixture.pass(into: try required(renderTargetOnly, "Render target only"), stencil: nil, clearColor: nil),
-            Fixture.pass(into: try required(stencilTarget, "The stencil target"), stencil: nil, clearColor: nil),
-            Fixture.pass(into: try required(sampledOnly, "Sampled only"), stencil: nil, clearColor: nil),
-            Fixture.pass(into: target, stencil: try required(smallStencil, "The small stencil"), clearColor: nil),
-            Fixture.pass(into: target, stencil: target, clearColor: nil),
-            GPURenderPass(
-                target: .texture(target),
-                multisampledColor: try required(otherFormat, "The other format"),
-                stencil: nil,
-                clearColor: nil,
-                area: nil
-            ),
+        let stencilTarget = try required(
+            fixture.makeTexture(size: 4, format: .stencil8, usage: .renderTarget),
+            "The stencil target"
+        )
+
+        let sampledOnly = try required(
+            fixture.makeTexture(size: 4, format: .rgba8Unorm, usage: .sampled),
+            "Sampled only"
+        )
+
+        let smallStencil = try required(
+            fixture.makeTexture(size: 2, format: .stencil8, usage: .renderTarget),
+            "The small stencil"
+        )
+
+        let otherFormat = device.makeTexture(descriptor(format: .bgra8Unorm, sampleCount: 4, usage: .renderTarget))
+        let otherFormatPass = GPURenderPass<WebGPUTexture, WebGPUDrawable>(
+            target: .texture(target),
+            multisampledColor: try required(otherFormat, "The other format"),
+            stencil: nil,
+            clearColor: nil,
+            area: nil
+        )
+
+        let passes: [(description: StaticString, pass: GPURenderPass<WebGPUTexture, WebGPUDrawable>)] = [
+            ("A render target only", Fixture.pass(into: renderTargetOnly, stencil: nil, clearColor: nil)),
+            ("A stencil target", Fixture.pass(into: stencilTarget, stencil: nil, clearColor: nil)),
+            ("A sampled-only target", Fixture.pass(into: sampledOnly, stencil: nil, clearColor: nil)),
+            ("A smaller stencil", Fixture.pass(into: target, stencil: smallStencil, clearColor: nil)),
+            ("The target as its own stencil", Fixture.pass(into: target, stencil: target, clearColor: nil)),
+            ("A multisampled color of another format", otherFormatPass),
         ]
 
         try device.beginFrame()
-        for pass in passes {
-            expect(throws: .invalidUse, "A pass with an attachment that doesn't fit") { () throws(GPUError) in
+        for (description, pass) in passes {
+            expect(throws: .invalidUse, description) { () throws(GPUError) in
                 try device.beginPass(pass)
             }
         }
