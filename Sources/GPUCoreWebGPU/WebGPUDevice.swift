@@ -54,8 +54,8 @@ public final class WebGPUDevice: GPUDevice {
 
     /// Compiles WGSL source. Nil when the device refuses it.
     ///
-    /// A browser reports compilation errors asynchronously, so a library that doesn't compile shows up as pipelines
-    /// that draw nothing.
+    /// A browser reports compilation errors asynchronously. A pipeline made from a library that doesn't compile is
+    /// invalid, and a frame that sets it is dropped whole at submission.
     public func makeShaderLibrary(source: String) -> WebGPUShaderLibrary? {
         var source = source
         let module = source.withUTF8 { CWebGPUCreateShaderModule(device, stringView($0)) }

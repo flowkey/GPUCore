@@ -2,14 +2,16 @@
 import CWebGPU
 import GPUCore
 
-/// Textures the host made, such as a canvas's or a tile's.
+/// Textures the host made, such as a canvas's.
 extension WebGPUTexture {
-    /// A texture over the host's `texture`, which it takes a reference to and releases with itself. Nil when the
-    /// format isn't one this backend draws into, or a view can't be made.
+    /// A texture over the host's `texture`, which it holds a reference to until it goes.
     ///
-    /// The host's texture has one level and one sample, and the WebGPU usages `usage` needs: render attachment for a
-    /// render target, and texture binding and copies for a sampled texture. The size and format are passed in, as a
-    /// browser's bridge has no calls to ask a texture for them.
+    /// The host's texture has one level and one sample. Its size and format are passed in, because a browser's bridge
+    /// has no calls to ask a texture for them. It needs these WebGPU usages:
+    /// - render attachment, for a `renderTarget`
+    /// - texture binding, copy source and copy destination, for a `sampled` texture
+    ///
+    /// Nil when the format isn't one this backend draws into, or a view can't be made.
     public convenience init?(
         borrowing texture: WGPUTexture,
         width: Int,
