@@ -86,7 +86,7 @@ import Testing
 
     #if os(Android)
     /// A device that imports hardware buffers, and a 16 by 16 buffer whose top half is white and bottom half black.
-    private static func prepare() throws -> (VulkanTestDevice, YCbCrHardwareBuffer) {
+    static func prepare() throws -> (VulkanTestDevice, YCbCrHardwareBuffer) {
         let test = try VulkanTestDevice(surfaces: false)
         if test.context.hardwareBuffers == nil {
             try Test.cancel("the device can't import hardware buffers")
@@ -101,7 +101,7 @@ import Testing
     }
 
     /// A sampler converting with what the driver suggests for `buffer`.
-    private static func makeConvertingSampler(
+    static func makeConvertingSampler(
         for buffer: YCbCrHardwareBuffer,
         on test: VulkanTestDevice
     ) throws -> VulkanSampler {
