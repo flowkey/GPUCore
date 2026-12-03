@@ -1,5 +1,5 @@
 #if canImport(Metal)
-import GPUCore
+@testable import GPUCore
 @testable import GPUCoreMetal
 import Testing
 
@@ -29,6 +29,26 @@ extension MetalDeviceTests {
         device.waitUntilIdle()
         #expect(device.uploads.chunkCount == 1)
         #expect(device.readPixels(of: target) == Fixture.repeated([1, 2, 3, 4], count: 4))
+    }
+
+    @Test func aFrameAnActionSubmitsWhileWaitingKeepsItsChunk() throws {
+        let fixture = try #require(Fixture())
+        let device = fixture.device
+        let target = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
+        let buffer = try #require(device.makeBuffer(byteCount: 64))
+        try fixture.drawFrame(into: target, clearColor: Fixture.red, area: nil) {}
+
+        var frameWasSubmitted = false
+        device.afterSubmittedFrames {
+            let bytes = [UInt8](repeating: 1, count: 16)
+            bytes.withUnsafeBytes { device.write($0, to: buffer, at: 0) }
+            frameWasSubmitted = (try? fixture.drawFrame(into: target, clearColor: Fixture.red, area: nil) {}) != nil
+        }
+
+        // The action's frame may still be reading the chunk, so the chunk isn't free until that frame finishes.
+        device.waitUntilIdle()
+        #expect(frameWasSubmitted)
+        #expect(device.uploads.chunks.allSatisfy { $0.consumingSerial != nil })
     }
 }
 #endif

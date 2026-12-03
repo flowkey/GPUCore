@@ -70,8 +70,9 @@ public final class MetalDevice: GPUDevice {
             frame.commandBuffer.waitUntilCompleted()
         }
 
-        collectFinishedFrames()
+        // Before the actions run, which may submit frames whose chunks are still in use.
         uploads.reclaim(finishedSerial: submittedSerial &+ 1, release: { _ in })
+        collectFinishedFrames()
     }
 
     public var frameTimes: GPUFrameTimes? {
