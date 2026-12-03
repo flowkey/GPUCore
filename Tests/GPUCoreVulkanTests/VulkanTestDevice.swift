@@ -127,8 +127,10 @@ final class VulkanTestDevice {
         drawTriangle()
     }
 
-    /// A pipeline sampling texture slot 0 over the whole target, with no vertex buffers.
-    func makeCopyPipeline(on copyingDevice: VulkanDevice) throws -> VulkanPipeline {
+    /// A pipeline sampling texture slot 0, with `fixedSampler` fixed into it, over the whole target.
+    ///
+    /// It has no vertex buffers.
+    func makeCopyPipeline(on copyingDevice: VulkanDevice, fixedSampler: VulkanSampler?) throws -> VulkanPipeline {
         // Runtime arrays, as SPIR-V from another compiler comes, where the fill pipeline takes the plugin's.
         let vertexWords = VulkanCopyShaders.vertex.indices.map { VulkanCopyShaders.vertex[$0] }
         let fragmentWords = VulkanCopyShaders.fragment.indices.map { VulkanCopyShaders.fragment[$0] }
@@ -139,7 +141,7 @@ final class VulkanTestDevice {
             vertexFunction: "main",
             fragmentFunction: "main",
             vertexBuffers: [],
-            textureSlots: [GPUTextureSlot(fixedSampler: nil)],
+            textureSlots: [GPUTextureSlot(fixedSampler: fixedSampler)],
             colorFormat: .rgba8Unorm,
             sampleCount: 1,
             colorOutput: .replace,

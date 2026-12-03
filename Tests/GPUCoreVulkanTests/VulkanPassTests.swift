@@ -69,7 +69,7 @@ import Testing
 
         let texture = try test.makeTexture(width: 4, height: 4, format: .rgba8Unorm, sampleCount: 1, usage: .sampled)
         let target = try test.makeColorTarget(width: 4, height: 4)
-        let pipeline = try test.makeCopyPipeline(on: test.device)
+        let pipeline = try test.makeCopyPipeline(on: test.device, fixedSampler: nil)
         let greenPixels = VulkanTestDevice.rows(VulkanTestDevice.green, count: 16)
 
         try test.device.beginFrame()

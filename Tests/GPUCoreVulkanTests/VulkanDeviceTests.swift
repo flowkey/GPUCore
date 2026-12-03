@@ -84,7 +84,7 @@ import Testing
         test.device.endPass()
         try test.device.endFrame()
 
-        let pipeline = try test.makeCopyPipeline(on: secondDevice)
+        let pipeline = try test.makeCopyPipeline(on: secondDevice, fixedSampler: nil)
         try secondDevice.beginFrame()
         try secondDevice.beginPass(VulkanTestDevice.pass(into: copy, clearColor: Self.blue, area: nil))
         try VulkanTestDevice.copy(drawn, with: pipeline, on: secondDevice)
