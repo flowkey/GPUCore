@@ -13,7 +13,7 @@ extension VulkanDevice {
             return
         }
 
-        pendingCommands.append(VulkanPendingCommand(record: { [self] commandBuffer in
+        pendingCommands.append(VulkanPendingCommand(record: { [unowned self] commandBuffer in
             transferOwnership(of: texture, toProducer: false, in: commandBuffer)
         }))
 
