@@ -1,18 +1,48 @@
-// swift-tools-version: 6.1
+// swift-tools-version: 6.2
 import PackageDescription
+
+/// Whether to build for Embedded Swift, as a wasm module does.
+///
+/// `GPUCORE_EMBEDDED=1` compiles the neutral module in Embedded mode. It leaves out everything that needs the full
+/// Swift runtime, which is the Vulkan backend, the shader plugin and the tests.
+let isEmbedded = Context.environment["GPUCORE_EMBEDDED"] == "1"
+
+let swiftSettings: [SwiftSetting] = isEmbedded ? [.enableExperimentalFeature("Embedded")] : []
+
+let embeddedTargets: [Target] = [
+    .target(name: "GPUCore", swiftSettings: swiftSettings),
+]
+
+let runtimeTargets: [Target] = [
+    // The Khronos headers only. The loader is opened at run time, so nothing links libvulkan.
+    .target(name: "CVulkan", exclude: ["README.md"]),
+    // Empty on Apple platforms, which draw with Metal.
+    .target(name: "GPUCoreVulkan", dependencies: ["GPUCore", "CVulkan"]),
+    .plugin(
+        name: "CompileShaders",
+        capability: .buildTool(),
+        dependencies: ["CompileShadersTool"],
+        path: "Plugins/CompileShaders"
+    ),
+
+    .executableTarget(name: "CompileShadersTool", path: "Tools/CompileShaders"),
+    .testTarget(name: "GPUCoreTests", dependencies: ["GPUCore"]),
+    .testTarget(name: "GPUCoreVulkanTests", dependencies: ["GPUCore", "GPUCoreVulkan", "CVulkan"]),
+]
+
+let embeddedProducts: [Product] = [
+    .library(name: "GPUCore", targets: ["GPUCore"]),
+]
+
+let runtimeProducts: [Product] = [
+    .library(name: "GPUCoreVulkan", targets: ["GPUCoreVulkan"]),
+    .plugin(name: "CompileShaders", targets: ["CompileShaders"]),
+]
 
 let package = Package(
     name: "GPUCore",
-    platforms: [.macOS(.v13)],
-    products: [
-        .library(name: "GPUCoreVulkan", targets: ["GPUCoreVulkan"]),
-    ],
-    targets: [
-        // The Khronos headers only: the loader is opened at run time, nothing links libvulkan.
-        .target(name: "CVulkan", exclude: ["README.md"]),
-        // Empty on Apple platforms, which draw with Metal.
-        .target(name: "GPUCoreVulkan", dependencies: ["CVulkan"]),
-        .testTarget(name: "GPUCoreVulkanTests", dependencies: ["GPUCoreVulkan", "CVulkan"]),
-    ],
+    platforms: [.macOS(.v13), .iOS(.v15)],
+    products: isEmbedded ? embeddedProducts : embeddedProducts + runtimeProducts,
+    targets: isEmbedded ? embeddedTargets : embeddedTargets + runtimeTargets,
     swiftLanguageModes: [.v6]
 )
