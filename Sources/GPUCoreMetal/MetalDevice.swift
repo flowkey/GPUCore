@@ -28,9 +28,9 @@ public final class MetalDevice: GPUDevice {
     /// Set once a frame's or a transfer's command buffer has failed. Every later frame then throws `deviceLost`.
     var isDeviceLost = false
 
-    /// Whether `readPixels`' transfer command buffer has failed.
+    /// Whether a command buffer has failed.
     ///
-    /// The device always asks Metal, so `commandBufferHasFailed` has a default. Only tests pass other values, because
+    /// The device always asks Metal, so `commandBufferHasFailed` has a default. Only tests set other values, because
     /// Metal offers no way to make a command buffer fail on demand.
     var commandBufferHasFailed: (_ commandBuffer: any MTLCommandBuffer) -> Bool = { $0.status == .error }
 
@@ -71,7 +71,7 @@ public final class MetalDevice: GPUDevice {
     public func waitUntilIdle() {
         let transferCommandBuffer = commitTransfers()
         transferCommandBuffer?.waitUntilCompleted()
-        isDeviceLost = isDeviceLost || transferCommandBuffer?.status == .error
+        isDeviceLost = isDeviceLost || transferCommandBuffer.map(commandBufferHasFailed) == true
         for frame in framesInFlight {
             frame.commandBuffer.waitUntilCompleted()
         }
@@ -92,7 +92,8 @@ public final class MetalDevice: GPUDevice {
     func collectFinishedFrames() {
         while let oldest = framesInFlight.first, Self.hasFinished(oldest.commandBuffer) {
             framesInFlight.removeFirst()
-            isDeviceLost = isDeviceLost || oldest.commandBuffer.status == .error || oldest.transfersFailed
+            let transfersFailed = oldest.transferCommandBuffer.map(commandBufferHasFailed) == true
+            isDeviceLost = isDeviceLost || commandBufferHasFailed(oldest.commandBuffer) || transfersFailed
             addTime(of: oldest.commandBuffer)
         }
 
@@ -132,7 +133,5 @@ struct MetalFrameInFlight {
     var serial: UInt64
     var commandBuffer: any MTLCommandBuffer
     var transferCommandBuffer: (any MTLCommandBuffer)?
-
-    var transfersFailed: Bool { transferCommandBuffer?.status == .error }
 }
 #endif
