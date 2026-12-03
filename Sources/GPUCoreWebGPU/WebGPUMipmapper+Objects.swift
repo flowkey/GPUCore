@@ -1,3 +1,4 @@
+#if os(WASI)
 import CWebGPU
 import GPUCore
 
@@ -122,3 +123,4 @@ extension WebGPUDevice {
         submit(encoder)
     }
 }
+#endif

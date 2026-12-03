@@ -1,3 +1,4 @@
+#if os(WASI)
 import CWebGPU
 import GPUCore
 
@@ -79,3 +80,4 @@ func levelView(
 
     return wgpuTextureCreateView(texture, &descriptor)
 }
+#endif

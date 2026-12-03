@@ -1,9 +1,10 @@
+#if os(WASI)
 import CWebGPU
 import GPUCore
 
 /// Vertex buffer layouts in the form WebGPU takes, within the limits every WebGPU device has.
 ///
-/// A native implementation answers a layout it refuses with an error pipeline, not NULL, so these are checked first.
+/// WebGPU answers a layout it refuses with an error pipeline, not NULL, so these are checked first.
 extension WebGPUDevice {
     /// WebGPU's default `maxVertexAttributes`, which also bounds the locations.
     static let maximumVertexAttributeCount = 16
@@ -65,3 +66,4 @@ extension WebGPUDevice {
         return WGPUVertexAttribute(nextInChain: nil, format: format, offset: offset, shaderLocation: location)
     }
 }
+#endif

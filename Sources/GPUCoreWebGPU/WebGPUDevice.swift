@@ -1,9 +1,10 @@
+#if os(WASI)
 import CWebGPU
 import GPUCore
 
 /// `GPUDevice` over `webgpu.h`, on a device the host made.
 ///
-/// The host is a browser, through its WebGPU bridge, or a native WebGPU implementation.
+/// The host is a browser, through its WebGPU bridge.
 /// WebGPU keeps every object alive for the submitted work that uses it, so released resources need no bookkeeping.
 /// Transfers are submitted to the queue as they are called, which runs them before any frame that ends later.
 /// Nothing here waits for the GPU, because a browser can't.
@@ -29,9 +30,7 @@ public final class WebGPUDevice: GPUDevice {
 
     /// A device on the host's `device`, and the `adapter` it came from when the host has it.
     ///
-    /// A native host calls `wgpuInstanceProcessEvents` on this device's thread between frames. Frames count as
-    /// finished only there, so without it `afterSubmittedFrames` actions never run. Nil when the device refuses the
-    /// queue or the uniform layout.
+    /// Nil when the device refuses the queue or the uniform layout.
     public init?(device: WGPUDevice, adapter: WGPUAdapter?) {
         guard let queue = wgpuDeviceGetQueue(device) else {
             return nil
@@ -90,8 +89,7 @@ public final class WebGPUDevice: GPUDevice {
 
     /// Asks the queue to report when the frame of `serial` has finished.
     ///
-    /// The callback runs where events are processed. In a browser that is the page's thread, and natively it is
-    /// the host's call to `wgpuInstanceProcessEvents`.
+    /// The callback runs on the page's thread.
     func reportFinish(ofSerial serial: UInt64) {
         var callback = WGPUQueueWorkDoneCallbackInfo()
         callback.mode = WGPUCallbackMode_AllowProcessEvents
@@ -155,3 +153,4 @@ func stringView(_ text: StaticString) -> WGPUStringView {
     let characters = UnsafeRawPointer(text.utf8Start).assumingMemoryBound(to: CChar.self)
     return WGPUStringView(data: characters, length: text.utf8CodeUnitCount)
 }
+#endif

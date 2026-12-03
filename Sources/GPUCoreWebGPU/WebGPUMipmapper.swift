@@ -1,3 +1,4 @@
+#if os(WASI)
 import CWebGPU
 import GPUCore
 
@@ -134,3 +135,4 @@ final class WebGPUMipmapper {
         return color
     }
 }
+#endif

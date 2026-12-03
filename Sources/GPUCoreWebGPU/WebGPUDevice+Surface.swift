@@ -1,3 +1,4 @@
+#if os(WASI)
 import CWebGPU
 import GPUCore
 
@@ -7,10 +8,9 @@ extension WebGPUDevice {
         surface.pixelSize
     }
 
-    /// Unconfigures the surface, so it is configured again before it is next drawn to.
+    /// Forgets the surface's configuration, so it is configured again before it is next drawn to.
     ///
-    /// Nothing waits, because WebGPU keeps the surface's textures alive for the frames using them. A browser's
-    /// bridge has no unconfigure call, and its canvas lets go of its textures itself.
+    /// Nothing waits, because the canvas lets go of its textures itself once the frames using them finish.
     ///
     /// A frame drawing to the surface lets go of its texture first, and presents nothing.
     public func releaseSurface(_ surface: WebGPUSurface) {
@@ -18,12 +18,6 @@ extension WebGPUDevice {
             frame?.surface = nil
             frame?.drawable = nil
         }
-
-        #if !os(WASI)
-        if surface.configuredSize != nil {
-            wgpuSurfaceUnconfigure(surface.surface)
-        }
-        #endif
 
         surface.configuredSize = nil
         surface.configuredFormat = nil
@@ -137,3 +131,4 @@ extension WebGPUDevice {
         return (format, premultiplies ? WGPUCompositeAlphaMode_Premultiplied : WGPUCompositeAlphaMode_Auto)
     }
 }
+#endif

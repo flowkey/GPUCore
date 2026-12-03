@@ -1,3 +1,4 @@
+#if os(WASI)
 import CWebGPU
 import GPUCore
 
@@ -180,3 +181,4 @@ extension WebGPUDevice {
         return wgpuDeviceCreateSampler(device, &samplerDescriptor).map { WebGPUSampler($0) }
     }
 }
+#endif
