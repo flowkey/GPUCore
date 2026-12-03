@@ -1,7 +1,7 @@
 #if os(Android) || os(Linux)
 import CVulkan
 import GPUCore
-import GPUCoreVulkan
+@testable import GPUCoreVulkan
 import Testing
 
 /// A device on the first usable Vulkan device, and what the tests draw with.
@@ -13,12 +13,18 @@ final class VulkanTestDevice {
     let context: VulkanContext
     let device: VulkanDevice
 
+    convenience init(surfaces: Bool) throws {
+        try self.init(surfaces: surfaces, replacingFunctions: { _ in })
+    }
+
     /// Skips the test on a host without a Vulkan loader.
     ///
-    /// It fails the test there instead when `GPUCORE_VULKAN_EXPECT_DEVICES` is set.
-    init(surfaces: Bool) throws {
+    /// It fails the test there instead when `GPUCORE_VULKAN_EXPECT_DEVICES` is set. `replacingFunctions` may replace
+    /// device functions, to inject faults.
+    init(surfaces: Bool, replacingFunctions: (inout VulkanFunctions) -> Void) throws {
         do {
-            context = try VulkanContext(options: .fromEnvironment(surfaces: surfaces))
+            let options = VulkanContext.Options.fromEnvironment(surfaces: surfaces)
+            context = try VulkanContext(options: options, replacingFunctions: replacingFunctions)
         } catch .noLoader {
             #expect(VulkanContextTests.expectedDevices.isEmpty, "no Vulkan loader on this host")
             try Test.cancel("no Vulkan loader on this host")
