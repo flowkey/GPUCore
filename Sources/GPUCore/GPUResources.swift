@@ -19,15 +19,15 @@ public protocol GPUDrawable: AnyObject {
     var format: GPUTextureFormat { get }
     /// How many quarter turns clockwise the drawable's pixels are turned from the target the client draws.
     ///
-    /// A compositor that can't rotate, as on many Android phones, would otherwise turn every frame on the GPU. The
-    /// client's vertex shader turns clip space by this. Viewports, scissors and pass areas stay in the unturned target.
+    /// Many Android compositors can't rotate, and would otherwise turn every frame on the GPU. The client's vertex
+    /// shader turns clip space by this. Viewports, scissors and pass areas stay in the unturned target.
     var quarterTurns: Int { get }
 }
 
 /// The pixel layouts a texture holds.
 ///
-/// The one- and two-channel formats are sampled through a swizzle, like OpenGL's `GL_ALPHA` and `GL_LUMINANCE_ALPHA`:
-/// alpha reads as (0, 0, 0, a) and luminance-alpha as (l, l, l, a). WebGPU has no swizzles, so it refuses them.
+/// The one- and two-channel formats are sampled through a swizzle, like OpenGL's `GL_ALPHA` and `GL_LUMINANCE_ALPHA`.
+/// Alpha reads as (0, 0, 0, a) and luminance-alpha as (l, l, l, a). WebGPU has no swizzles, so it refuses them.
 public enum GPUTextureFormat: Equatable, Hashable, Sendable {
     case rgba8Unorm
     case bgra8Unorm
@@ -66,11 +66,12 @@ public struct GPUTextureDescriptor: Equatable, Sendable {
     public var width: Int
     public var height: Int
     public var format: GPUTextureFormat
+    public var usage: GPUTextureUsage
+
     /// Whether it has a full chain of mip levels down to 1 x 1.
     public var isMipmapped: Bool
     /// 1, or 4 for a multisampled render target.
     public var sampleCount: Int
-    public var usage: GPUTextureUsage
 
     public init(
         width: Int,
@@ -118,7 +119,7 @@ public struct GPUPixelSize: Equatable, Sendable {
 }
 
 /// A rectangle of pixels, its origin top left.
-public struct GPUPixelRect: Equatable, Sendable {
+public struct GPUPixelRectangle: Equatable, Sendable {
     public var x: Int
     public var y: Int
     public var width: Int
@@ -144,5 +145,20 @@ public struct GPUColor: Equatable, Sendable {
         self.green = green
         self.blue = blue
         self.alpha = alpha
+    }
+}
+
+extension GPUPixelRectangle {
+    /// The pixels both rectangles cover. Empty, at this one's origin, when they don't meet.
+    public func intersection(_ other: GPUPixelRectangle) -> GPUPixelRectangle {
+        let left = max(x, other.x)
+        let top = max(y, other.y)
+        let right = min(x &+ width, other.x &+ other.width)
+        let bottom = min(y &+ height, other.y &+ other.height)
+        if right <= left || bottom <= top {
+            return GPUPixelRectangle(x: x, y: y, width: 0, height: 0)
+        }
+
+        return GPUPixelRectangle(x: left, y: top, width: right - left, height: bottom - top)
     }
 }

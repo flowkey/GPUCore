@@ -5,33 +5,33 @@ extension GPUTextureFormat {
     public func rgbaPixels(_ bytes: UnsafeRawBufferPointer) -> [UInt8] {
         let pixelCount = bytes.count / bytesPerPixel
         var rgba = [UInt8](repeating: 0, count: pixelCount * 4)
-        for pixel in 0 ..< pixelCount {
-            let source = pixel * bytesPerPixel
-            let destination = pixel * 4
+        for pixelIndex in 0 ..< pixelCount {
+            let sourceIndex = pixelIndex * bytesPerPixel
+            let destinationIndex = pixelIndex * 4
             switch self {
             case .rgba8Unorm:
-                rgba[destination] = bytes[source]
-                rgba[destination + 1] = bytes[source + 1]
-                rgba[destination + 2] = bytes[source + 2]
-                rgba[destination + 3] = bytes[source + 3]
+                rgba[destinationIndex] = bytes[sourceIndex]
+                rgba[destinationIndex + 1] = bytes[sourceIndex + 1]
+                rgba[destinationIndex + 2] = bytes[sourceIndex + 2]
+                rgba[destinationIndex + 3] = bytes[sourceIndex + 3]
 
             case .bgra8Unorm:
-                rgba[destination] = bytes[source + 2]
-                rgba[destination + 1] = bytes[source + 1]
-                rgba[destination + 2] = bytes[source]
-                rgba[destination + 3] = bytes[source + 3]
+                rgba[destinationIndex] = bytes[sourceIndex + 2]
+                rgba[destinationIndex + 1] = bytes[sourceIndex + 1]
+                rgba[destinationIndex + 2] = bytes[sourceIndex]
+                rgba[destinationIndex + 3] = bytes[sourceIndex + 3]
 
             case .luminanceAlpha8Unorm:
-                rgba[destination] = bytes[source]
-                rgba[destination + 1] = bytes[source]
-                rgba[destination + 2] = bytes[source]
-                rgba[destination + 3] = bytes[source + 1]
+                rgba[destinationIndex] = bytes[sourceIndex]
+                rgba[destinationIndex + 1] = bytes[sourceIndex]
+                rgba[destinationIndex + 2] = bytes[sourceIndex]
+                rgba[destinationIndex + 3] = bytes[sourceIndex + 1]
 
             case .alpha8Unorm:
-                rgba[destination + 3] = bytes[source]
+                rgba[destinationIndex + 3] = bytes[sourceIndex]
 
             case .stencil8:
-                rgba[destination] = bytes[source]
+                rgba[destinationIndex] = bytes[sourceIndex]
             }
         }
 
@@ -44,8 +44,11 @@ extension UnsafeRawBufferPointer {
     ///
     /// Callers hand in pixels with their own sizes, and an upload must not read past them.
     public func holdsRows(_ rowCount: Int, bytesPerRow: Int, packedBytesPerRow: Int) -> Bool {
+        guard rowCount >= 0, packedBytesPerRow >= 0, bytesPerRow >= packedBytesPerRow else {
+            return false
+        }
+
         let (byteCount, overflowed) = bytesPerRow.multipliedReportingOverflow(by: rowCount)
-        let rowsFit = !overflowed && byteCount <= count
-        return rowCount >= 0 && packedBytesPerRow >= 0 && bytesPerRow >= packedBytesPerRow && rowsFit
+        return !overflowed && byteCount <= count
     }
 }

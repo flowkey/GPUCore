@@ -1,4 +1,4 @@
-/// A render pipeline: the client's shaders and the fixed state every backend maps.
+/// The shaders and fixed state of a render pipeline, which every backend maps.
 ///
 /// Every pipeline draws triangle lists with no culling and counter-clockwise front faces. Its texture slots are
 /// sampled in the fragment stage, and its uniform bytes are visible to both stages. `GPUShaderInterface` says where
@@ -7,14 +7,20 @@ public struct GPUPipelineDescriptor<ShaderLibrary, Sampler> {
     public var library: ShaderLibrary
     public var vertexFunction: StaticString
     public var fragmentFunction: StaticString
-    /// Index = vertex buffer slot. Empty for a pipeline that makes its vertices in the shader.
+
+    /// The layout of each vertex buffer slot, in slot order.
+    ///
+    /// Empty for a pipeline that makes its vertices in the shader.
     public var vertexBuffers: [GPUVertexBufferLayout]
+
     public var textureSlots: [GPUTextureSlot<Sampler>]
-    /// The format of the targets the pipeline draws into: one pipeline per format.
+
+    /// The format of the targets the pipeline draws into. Each format needs its own pipeline.
     public var colorFormat: GPUTextureFormat
     /// 1, or 4 for passes into a multisampled color.
     public var sampleCount: Int
     public var colorOutput: GPUColorOutput
+
     /// Nil for passes without a stencil. Passes with one need a stencil state, even one that only keeps.
     public var stencil: GPUStencilState?
 
@@ -45,7 +51,8 @@ public struct GPUPipelineDescriptor<ShaderLibrary, Sampler> {
 public struct GPUTextureSlot<Sampler> {
     /// The sampler fixed into the pipeline, which every binding of the slot is sampled with.
     ///
-    /// A YCbCr-converting sampler must be fixed: Vulkan builds it into the binding layout as an immutable sampler.
+    /// A YCbCr-converting sampler must be fixed, because Vulkan builds it into the binding layout as an immutable
+    /// sampler.
     public var fixedSampler: Sampler?
 
     public init(fixedSampler: Sampler?) {
@@ -53,7 +60,7 @@ public struct GPUTextureSlot<Sampler> {
     }
 }
 
-/// A texture bound to a slot, and its sampler, or nil for the slot's fixed sampler.
+/// A texture bound to a slot, with its sampler. A nil sampler means the slot's fixed sampler.
 public struct GPUTextureBinding<Texture, Sampler> {
     public var texture: Texture
     public var sampler: Sampler?
@@ -68,7 +75,7 @@ public struct GPUTextureBinding<Texture, Sampler> {
 public enum GPUColorOutput: Equatable, Sendable {
     /// Replaces the target's color.
     case replace
-    /// Premultiplied color over the target's: source times one plus target times one minus source alpha.
+    /// Premultiplied color over the target's color, as source plus target times one minus source alpha.
     case premultipliedOver
     /// Writes no color, for pipelines that only change the stencil.
     case none
@@ -94,7 +101,7 @@ public struct GPUVertexAttribute: Equatable, Sendable {
     }
 }
 
-/// One vertex buffer slot of a pipeline: its stride, whether it steps per instance, and the attributes it feeds.
+/// The layout of one vertex buffer slot of a pipeline.
 public struct GPUVertexBufferLayout: Equatable, Sendable {
     public var stride: Int
     public var stepsPerInstance: Bool
@@ -116,18 +123,18 @@ public enum GPUStencilOperation: Equatable, Sendable {
 }
 
 /// The stencil test against reference 0.
-public enum GPUStencilCompare: Equatable, Sendable {
+public enum GPUStencilComparison: Equatable, Sendable {
     case always
     case notEqual
 }
 
 /// The stencil state of one face. Samples failing the test keep the stencil.
 public struct GPUStencilFace: Equatable, Sendable {
-    public var compare: GPUStencilCompare
+    public var comparison: GPUStencilComparison
     public var passOperation: GPUStencilOperation
 
-    public init(compare: GPUStencilCompare, passOperation: GPUStencilOperation) {
-        self.compare = compare
+    public init(comparison: GPUStencilComparison, passOperation: GPUStencilOperation) {
+        self.comparison = comparison
         self.passOperation = passOperation
     }
 }

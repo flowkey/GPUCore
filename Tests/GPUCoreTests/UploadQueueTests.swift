@@ -1,22 +1,23 @@
 import GPUCore
 import Testing
 
-/// The native backends' upload ordering, barrier markers and staging reuse, against fake chunks (plain heap memory).
+/// The native backends' upload ordering, barrier markers and staging reuse, against fake chunks in heap memory.
 @Suite struct UploadQueueTests {
     typealias Queue = UploadQueue<Int, String>
 
-    /// Fake staging: chunk numbers in creation order, each backed by heap memory the test frees at the end.
+    /// Staging chunks numbered in creation order, each backed by heap memory the test frees at the end.
     final class FakeStaging {
         var memory: [UnsafeMutableRawPointer] = []
-        var released: [Int] = []
+        var releasedChunks: [Int] = []
+
         /// Bytes added to every chunk beyond the size asked for, as a backend rounding up to its granularity does.
         var extraCapacity = 0
 
-        func make(_ byteCount: Int) -> Queue.MadeChunk? {
+        func makeChunk(_ byteCount: Int) -> Queue.MappedChunk? {
             let capacity = byteCount + extraCapacity
             let bytes = UnsafeMutableRawPointer.allocate(byteCount: capacity, alignment: 16)
             memory.append(bytes)
-            return Queue.MadeChunk(chunk: memory.count - 1, bytes: bytes, capacity: capacity)
+            return Queue.MappedChunk(chunk: memory.count - 1, bytes: bytes, capacity: capacity)
         }
 
         deinit {
@@ -35,6 +36,7 @@ import Testing
         switch operation {
         case .copyFromStaging(let chunk, let sourceOffset, let destination, let destinationOffset, let byteCount):
             "s\(chunk)@\(sourceOffset)->\(destination)@\(destinationOffset)+\(byteCount)"
+
         case .copyBuffer(let source, let destination, let byteCount): "c\(source)->\(destination)+\(byteCount)"
         case .barrier: "|"
         }
@@ -43,7 +45,7 @@ import Testing
     static func write(_ queue: inout Queue, _ staging: FakeStaging, _ buffer: String, at offset: Int, count: Int) {
         let bytes = [UInt8](repeating: UInt8(truncatingIfNeeded: offset), count: count)
         let written = bytes.withUnsafeBytes {
-            queue.write(buffer, byteOffset: offset, bytes: $0, makeChunk: staging.make)
+            queue.write(buffer, byteOffset: offset, bytes: $0, makeChunk: staging.makeChunk)
         }
 
         #expect(written)
@@ -58,10 +60,14 @@ import Testing
     @Test func operationsKeepCallOrderAndContiguousWritesMerge() {
         let staging = FakeStaging()
         var queue = Queue()
+
         Self.write(&queue, staging, "a", at: 0, count: 64)
-        Self.write(&queue, staging, "a", at: 64, count: 32)   // continues the last copy: merged
+        // Continues the last copy, so the two merge.
+        Self.write(&queue, staging, "a", at: 64, count: 32)
         Self.write(&queue, staging, "b", at: 0, count: 16)
-        queue.copy("b", to: "c", byteCount: 128)              // reads b's pending write: barrier first
+        // Reads b's pending write, so a barrier comes first.
+        queue.copy("b", to: "c", byteCount: 128)
+
         #expect(Self.flush(&queue, serial: 1) == ["s0@0->a@0+96", "s0@96->b@0+16", "|", "cb->c+128"])
         #expect(!queue.hasPendingOperations)
         #expect(Self.flush(&queue, serial: 2).isEmpty)
@@ -70,60 +76,82 @@ import Testing
     @Test func overlappingWritesToOneBufferAreSeparated() {
         let staging = FakeStaging()
         var queue = Queue()
+
         Self.write(&queue, staging, "a", at: 0, count: 64)
-        Self.write(&queue, staging, "b", at: 32, count: 64)   // another buffer: no barrier
-        Self.write(&queue, staging, "a", at: 128, count: 16)  // same buffer, disjoint: no barrier
-        Self.write(&queue, staging, "a", at: 48, count: 32)   // overlaps a@0..<64: barrier
-        Self.write(&queue, staging, "a", at: 0, count: 4)     // written before the barrier only: no second barrier
-        #expect(Self.flush(&queue, serial: 1) == [
+        // Another buffer, and a disjoint range of the same buffer, need no barrier.
+        Self.write(&queue, staging, "b", at: 32, count: 64)
+        Self.write(&queue, staging, "a", at: 128, count: 16)
+        // Overlaps a@0..<64, so a barrier comes first.
+        Self.write(&queue, staging, "a", at: 48, count: 32)
+        // Overlaps only writes from before the barrier, so no second barrier.
+        Self.write(&queue, staging, "a", at: 0, count: 4)
+
+        let expected = [
             "s0@0->a@0+64", "s0@64->b@32+64", "s0@128->a@128+16", "|", "s0@144->a@48+32", "s0@176->a@0+4",
-        ])
+        ]
+
+        #expect(Self.flush(&queue, serial: 1) == expected)
     }
 
     @Test func aGrowthCopyWaitsForWritesToItsDestination() {
         let staging = FakeStaging()
         var queue = Queue()
+
         Self.write(&queue, staging, "new", at: 0, count: 16)
         queue.copy("old", to: "new", byteCount: 64)
-        Self.write(&queue, staging, "new", at: 32, count: 16)  // overwrites part of the copy: barrier
+        // Overwrites part of the copy, so a barrier comes first.
+        Self.write(&queue, staging, "new", at: 32, count: 16)
+
         #expect(Self.flush(&queue, serial: 1) == ["s0@0->new@0+16", "|", "cold->new+64", "|", "s0@16->new@32+16"])
     }
 
     @Test func aWriteWaitsForACopyReadingItsRange() {
         let staging = FakeStaging()
         var queue = Queue()
+
         queue.copy("old", to: "new", byteCount: 64)
-        Self.write(&queue, staging, "old", at: 64, count: 16)  // outside the copied range: no barrier
-        Self.write(&queue, staging, "old", at: 0, count: 16)   // overwrites what the copy reads: barrier
+        // Outside the copied range, so no barrier.
+        Self.write(&queue, staging, "old", at: 64, count: 16)
+        // Overwrites what the copy reads, so a barrier comes first.
+        Self.write(&queue, staging, "old", at: 0, count: 16)
+
         #expect(Self.flush(&queue, serial: 1) == ["cold->new+64", "s0@0->old@64+16", "|", "s0@16->old@0+16"])
     }
 
     @Test func chunksAreReusedOnlyAfterTheirFrameCompletes() {
         let staging = FakeStaging()
         var queue = Queue()
+
         Self.write(&queue, staging, "a", at: 0, count: 1024)
         _ = Self.flush(&queue, serial: 1)
-        Self.write(&queue, staging, "a", at: 0, count: 1024)  // frame 1 is in flight: a second chunk
+
+        // Frame 1 is in flight, so this write needs a second chunk.
+        Self.write(&queue, staging, "a", at: 0, count: 1024)
         #expect(Self.flush(&queue, serial: 2) == ["s1@0->a@0+1024"])
-        queue.reclaim(finishedSerial: 1) { staging.released.append($0) }
-        Self.write(&queue, staging, "a", at: 0, count: 1024)  // chunk 0 is free again
+
+        // Once frame 1 has finished, chunk 0 is free again.
+        queue.reclaim(finishedSerial: 1, release: { staging.releasedChunks.append($0) })
+        Self.write(&queue, staging, "a", at: 0, count: 1024)
         #expect(Self.flush(&queue, serial: 3) == ["s0@0->a@0+1024"])
         #expect(queue.chunkCount == 2)
-        #expect(staging.released.isEmpty)
+        #expect(staging.releasedChunks.isEmpty)
     }
 
     @Test func aLargeWriteGetsADedicatedChunkReleasedAfterItsFrame() {
         let staging = FakeStaging()
         var queue = Queue()
-        let large = Queue.standardChunkBytes + 4
+        let largeByteCount = Queue.standardChunkByteCount + 4
+
         Self.write(&queue, staging, "a", at: 0, count: 16)
-        Self.write(&queue, staging, "a", at: 16, count: large)
-        #expect(Self.flush(&queue, serial: 1) == ["s0@0->a@0+16", "s1@0->a@16+\(large)"])
-        #expect(queue.chunkBytes == Queue.standardChunkBytes + large)
-        queue.reclaim(finishedSerial: 0) { staging.released.append($0) }
-        #expect(staging.released.isEmpty)
-        queue.reclaim(finishedSerial: 1) { staging.released.append($0) }
-        #expect(staging.released == [1])
+        Self.write(&queue, staging, "a", at: 16, count: largeByteCount)
+        #expect(Self.flush(&queue, serial: 1) == ["s0@0->a@0+16", "s1@0->a@16+\(largeByteCount)"])
+        #expect(queue.chunkByteCount == Queue.standardChunkByteCount + largeByteCount)
+
+        queue.reclaim(finishedSerial: 0, release: { staging.releasedChunks.append($0) })
+        #expect(staging.releasedChunks.isEmpty)
+
+        queue.reclaim(finishedSerial: 1, release: { staging.releasedChunks.append($0) })
+        #expect(staging.releasedChunks == [1])
         #expect(queue.chunkCount == 1)
     }
 
@@ -131,10 +159,13 @@ import Testing
         let staging = FakeStaging()
         staging.extraCapacity = 4096
         var queue = Queue()
+
         Self.write(&queue, staging, "a", at: 0, count: 16)
         _ = Self.flush(&queue, serial: 1)
-        queue.reclaim(finishedSerial: 1) { staging.released.append($0) }
-        #expect(staging.released.isEmpty)
+
+        queue.reclaim(finishedSerial: 1, release: { staging.releasedChunks.append($0) })
+        #expect(staging.releasedChunks.isEmpty)
+
         Self.write(&queue, staging, "a", at: 0, count: 16)
         #expect(Self.flush(&queue, serial: 2) == ["s0@0->a@0+16"])
         #expect(queue.chunkCount == 1)
@@ -142,19 +173,24 @@ import Testing
 
     @Test func aFailedChunkDropsTheWrite() {
         var queue = Queue()
-        let written = [UInt8](repeating: 1, count: 8).withUnsafeBytes { bytes in
-            queue.write("a", byteOffset: 0, bytes: bytes) { _ in nil }
+        let written = [UInt8](repeating: 1, count: 8).withUnsafeBytes {
+            queue.write("a", byteOffset: 0, bytes: $0, makeChunk: { _ in nil })
         }
+
         #expect(!written)
         #expect(!queue.hasPendingOperations)
     }
 
-    @Test func stagedBytesAreTheCallersBytes() {
+    @Test func stagedBytesAreTheCallersBytes() throws {
         let staging = FakeStaging()
         var queue = Queue()
+
         let bytes: [UInt8] = [1, 2, 3, 4, 5, 6, 7, 8]
-        _ = bytes.withUnsafeBytes { queue.write("a", byteOffset: 0, bytes: $0, makeChunk: staging.make) }
-        let staged = (0..<8).map { staging.memory[0].load(fromByteOffset: $0, as: UInt8.self) }
+        let written = bytes.withUnsafeBytes { queue.write("a", byteOffset: 0, bytes: $0, makeChunk: staging.makeChunk) }
+        #expect(written)
+
+        let chunkMemory = try #require(staging.memory.first)
+        let staged = bytes.indices.map { chunkMemory.load(fromByteOffset: $0, as: UInt8.self) }
         #expect(staged == bytes)
     }
 }

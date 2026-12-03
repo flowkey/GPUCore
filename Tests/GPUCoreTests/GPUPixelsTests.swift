@@ -38,4 +38,13 @@ import Testing
 
         #expect(descriptor.mipLevelCount == 9)
     }
+
+    @Test func rectanglesIntersectInTheirCommonPixels() {
+        let area = GPUPixelRectangle(x: 10, y: 10, width: 100, height: 50)
+        let overlapping = GPUPixelRectangle(x: 50, y: 0, width: 100, height: 30)
+        let apart = GPUPixelRectangle(x: 200, y: 200, width: 10, height: 10)
+
+        #expect(area.intersection(overlapping) == GPUPixelRectangle(x: 50, y: 10, width: 60, height: 20))
+        #expect(area.intersection(apart) == GPUPixelRectangle(x: 10, y: 10, width: 0, height: 0))
+    }
 }
