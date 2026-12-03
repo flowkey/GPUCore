@@ -7,8 +7,11 @@ extension MetalDevice {
     /// Nil for vertex buffers or texture slots Metal has no room for, and for strides that aren't positive
     /// multiples of 4.
     public func makePipeline(_ descriptor: GPUPipelineDescriptor<MetalShaderLibrary, MetalSampler>) -> MetalPipeline? {
+        if descriptor.colorFormat == .stencil8 {
+            return nil
+        }
+
         guard
-            descriptor.colorFormat != .stencil8,
             descriptor.sampleCount == 1 || descriptor.sampleCount == 4,
             descriptor.vertexBuffers.count <= GPUShaderInterface.metalUniformBufferIndex,
             descriptor.vertexBuffers.allSatisfy({ Self.layoutIsValid($0) }),
