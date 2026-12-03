@@ -110,10 +110,17 @@ extension WebGPUDevice {
         )
     }
 
+    /// Drops pixels whose rows aren't a whole number of pixels apart, as the Metal backend does.
     public func replacePixels(of texture: WebGPUTexture, with pixels: UnsafeRawBufferPointer, bytesPerRow: Int) {
-        let packedBytesPerRow = texture.width * texture.format.bytesPerPixel
+        let bytesPerPixel = texture.format.bytesPerPixel
+        let (packedBytesPerRow, overflowed) = texture.width.multipliedReportingOverflow(by: bytesPerPixel)
+        if overflowed {
+            return
+        }
+
         guard
             texture.isSampled,
+            bytesPerRow % bytesPerPixel == 0,
             pixels.holdsRows(texture.height, bytesPerRow: bytesPerRow, packedBytesPerRow: packedBytesPerRow),
             let baseAddress = pixels.baseAddress,
             let rowStride = UInt32(exactly: bytesPerRow)
