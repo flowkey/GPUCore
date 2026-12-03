@@ -67,11 +67,13 @@ struct VulkanPassTarget {
     let imageExtent: VkExtent2D
     let finalLayout: VkImageLayout
 
-    /// Nil for a texture that isn't a single-sample color render target.
+    /// Nil for a texture that isn't a single-sample color render target that is also sampled.
+    ///
+    /// A texture that is only a render target is an attachment each pass clears and discards.
     init?(_ target: GPURenderTarget<VulkanTexture, VulkanDrawable>) {
         switch target {
         case .texture(let texture):
-            let isColorTarget = texture.usage.contains(.renderTarget) && texture.format != .stencil8
+            let isColorTarget = texture.usage.contains([.sampled, .renderTarget]) && texture.format != .stencil8
             guard isColorTarget, texture.sampleCount == 1 else {
                 return nil
             }
@@ -85,11 +87,7 @@ struct VulkanPassTarget {
             height = texture.height
             quarterTurns = 0
             imageExtent = VkExtent2D(width: UInt32(clamping: width), height: UInt32(clamping: height))
-
-            // A texture that isn't sampled is only ever drawn into again.
-            let attachmentLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
-            let isSampled = texture.usage.contains(.sampled)
-            finalLayout = isSampled ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : attachmentLayout
+            finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
 
         case .drawable(let drawable):
             texture = nil
