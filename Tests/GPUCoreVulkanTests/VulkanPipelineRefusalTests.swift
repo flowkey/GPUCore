@@ -62,7 +62,6 @@ import Testing
 
         let refusedBindings: [[GPUTextureBinding<VulkanTexture, VulkanSampler>]] = [
             [],
-            [GPUTextureBinding(texture: image, sampler: sampler), GPUTextureBinding(texture: image, sampler: sampler)],
             [GPUTextureBinding(texture: image, sampler: nil)],
             [GPUTextureBinding(texture: attachment, sampler: sampler)],
         ]
@@ -74,6 +73,36 @@ import Testing
 
         test.device.endPass()
         try test.device.endFrame()
+        test.finish()
+    }
+
+    /// Bindings beyond the pipeline's slots are ignored, as on Metal and WebGPU.
+    @Test func bindingsBeyondTheSlotsAreIgnored() throws {
+        let test = try VulkanTestDevice(surfaces: false)
+        let pipeline = try test.makeCopyPipeline(on: test.device, fixedSampler: nil)
+        let target = try test.makeColorTarget(width: 2, height: 2)
+
+        let red = try test.makeColorTarget(width: 2, height: 2)
+        let pixels = VulkanTestDevice.rows(VulkanTestDevice.red, count: 4)
+        pixels.withUnsafeBytes { test.device.replacePixels(of: red, with: $0, bytesPerRow: 8) }
+
+        let nearest = GPUSamplerDescriptor(filtersLinearly: false, filtersMipmapsLinearly: false)
+        let sampler = try #require(test.device.makeSampler(nearest))
+
+        try test.device.beginFrame()
+        try test.device.beginPass(VulkanTestDevice.pass(into: target, clearColor: nil, area: nil))
+        test.device.setPipeline(pipeline)
+        test.device.setTextures([
+            GPUTextureBinding(texture: red, sampler: sampler),
+            GPUTextureBinding(texture: target, sampler: nil),
+        ])
+
+        #expect(test.device.frame?.pass?.texturesAreBound == true)
+        test.drawTriangle()
+
+        test.device.endPass()
+        try test.device.endFrame()
+        #expect(test.device.readPixels(of: target) == pixels)
         test.finish()
     }
 

@@ -83,23 +83,24 @@ extension VulkanDevice {
 
     /// Binds `bindings` as set 0, each a combined image sampler at the binding of its slot.
     ///
-    /// A binding without a sampler takes its slot's fixed sampler, which the set layout already holds. Bindings are
-    /// skipped unless there is one per slot and each fits its slot.
+    /// A binding without a sampler takes its slot's fixed sampler, which the set layout already holds. Bindings beyond
+    /// the pipeline's slots are ignored. Nothing is bound unless every slot has a binding that fits it.
     public func setTextures(_ bindings: [GPUTextureBinding<VulkanTexture, VulkanSampler>]) {
         guard let slot = passSlot, let pipeline = frame?.pass?.pipeline else {
             return
         }
 
-        let slotsFit = zip(bindings, pipeline.fixedSamplers).allSatisfy { Self.slotFits($0, fixedSampler: $1) }
+        let bindingsInSlots = bindings.prefix(pipeline.textureSlotCount)
+        let slotsFit = zip(bindingsInSlots, pipeline.fixedSamplers).allSatisfy { Self.slotFits($0, fixedSampler: $1) }
         guard
-            bindings.count == pipeline.textureSlotCount,
+            bindingsInSlots.count == pipeline.textureSlotCount,
             slotsFit,
             let descriptorSet = slot.allocateDescriptorSet(layout: pipeline.textureSetLayout)
         else {
             return
         }
 
-        let images = bindings.map {
+        let images = bindingsInSlots.map {
             VkDescriptorImageInfo(
                 sampler: $0.sampler?.sampler,
                 imageView: $0.texture.view,
@@ -128,8 +129,8 @@ extension VulkanDevice {
             nil
         )
 
-        slot.retained.append(contentsOf: bindings.map { $0.texture })
-        slot.retained.append(contentsOf: bindings.compactMap { $0.sampler })
+        slot.retained.append(contentsOf: bindingsInSlots.map { $0.texture })
+        slot.retained.append(contentsOf: bindingsInSlots.compactMap { $0.sampler })
         frame?.pass?.textureBindings = bindings
         frame?.pass?.texturesAreBound = true
     }
