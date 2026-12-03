@@ -9,8 +9,10 @@ import Testing
     private static let blue = GPUColor(red: 0, green: 0, blue: 1, alpha: 1)
 
     @Test func everyFinishedFrameIsTimed() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
+        let test = try VulkanTestDevice(surfaces: false)
+
+        if test.context.deviceReport.timestampValidBits == 0 {
+            try Test.cancel("the graphics queue has no timestamps")
         }
 
         let target = try test.makeColorTarget(width: 4, height: 4)
@@ -22,18 +24,13 @@ import Testing
         }
 
         test.device.waitUntilIdle()
-        if test.context.deviceReport.timestampValidBits > 0 {
-            #expect(test.device.frameTimes?.frameCount == 3)
-        }
-
+        #expect(test.device.frameTimes?.frameCount == 3)
         test.finish()
     }
 
     /// An action run when a frame begins may draw a frame of its own, before the frame beginning takes its slot.
     @Test func anActionAfterFramesMayDrawAFrame() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let firstTarget = try test.makeColorTarget(width: 2, height: 2)
         let secondTarget = try test.makeColorTarget(width: 2, height: 2)
@@ -46,7 +43,10 @@ import Testing
         }
 
         // The submitted frame must have finished for the next frame to run the action.
-        while test.device.slots.contains(where: { $0.hasFinished == false }) {}
+        for slot in test.device.slots {
+            #expect(slot.waitUntilFinished() == VK_SUCCESS)
+        }
+
         try Self.clear(firstTarget, to: green, on: test.device)
 
         #expect(actionDrew)
@@ -71,24 +71,22 @@ import Testing
     /// Presents to a window an image reader consumes, the way an app presents to its views.
     @Test func aWindowPresentsAndRecreatesItsSwapchain() throws {
         #if os(Android)
-        guard let test = try VulkanTestDevice(surfaces: true) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: true)
 
         let window = try #require(ImageReaderWindow(width: 64, height: 32))
         let surface = try #require(VulkanSurface.makeAndroid(context: test.context, window: window.window))
         #expect(test.device.pixelSize(of: surface) == GPUPixelSize(width: 64, height: 32))
         try Self.exerciseSwapchain(of: surface, on: test, afterEachFrame: { window.consumeLatestImage() })
         withExtendedLifetime(window) {}
+        #else
+        try Test.cancel("an ANativeWindow exists only on Android")
         #endif
     }
 
     /// A drawable no pass drew into is still moved to the layout it presents in.
     @Test func aDrawableNoPassDrewIntoPresents() throws {
         #if os(Android)
-        guard let test = try VulkanTestDevice(surfaces: true) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: true)
 
         let window = try #require(ImageReaderWindow(width: 64, height: 32))
         let surface = try #require(VulkanSurface.makeAndroid(context: test.context, window: window.window))
@@ -105,17 +103,16 @@ import Testing
         test.device.releaseSurface(surface)
         test.finish()
         withExtendedLifetime(window) {}
+        #else
+        try Test.cancel("an ANativeWindow exists only on Android")
         #endif
     }
 
     /// The same on a headless surface, where the driver has `VK_EXT_headless_surface`.
     @Test func aHeadlessSurfacePresentsAndRecreatesItsSwapchain() throws {
-        guard
-            let test = try VulkanTestDevice(surfaces: true),
-            let surface = VulkanSurface.makeHeadless(context: test.context)
-        else {
-            print("no headless surfaces on this device, so the headless swapchain test didn't run")
-            return
+        let test = try VulkanTestDevice(surfaces: true)
+        guard let surface = VulkanSurface.makeHeadless(context: test.context) else {
+            try Test.cancel("the instance has no VK_EXT_headless_surface")
         }
 
         try Self.exerciseSwapchain(of: surface, on: test, afterEachFrame: {})

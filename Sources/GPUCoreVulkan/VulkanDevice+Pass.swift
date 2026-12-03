@@ -11,10 +11,11 @@ struct VulkanPassState {
     var area: GPUPixelRectangle
     /// The render pass a pipeline must have been made against to draw in this pass.
     var renderPassKey: VulkanRenderPassKey
+    /// The texture the pass draws into, which its draws can't sample. Nil for a drawable.
+    var targetTexture: VulkanTexture?
 
     var pipeline: VulkanPipeline?
-    /// The textures last bound, bound again for a pipeline whose texture set layout differs.
-    var textureBindings: [GPUTextureBinding<VulkanTexture, VulkanSampler>]?
+    /// Whether the last `setTextures` since the pipeline was set bound every slot.
     var texturesAreBound: Bool
     /// The bytes from each vertex buffer slot's offset to the end of its buffer.
     var boundByteCounts: [Int: Int]
@@ -105,38 +106,36 @@ extension VulkanDevice {
             quarterTurns: quarterTurns,
             area: area,
             renderPassKey: pipelineKey,
+            targetTexture: target.texture,
             pipeline: nil,
-            textureBindings: nil,
             texturesAreBound: false,
             boundByteCounts: [:]
         )
 
         // Mali drivers crash on a draw whose push constants were never set, so every pass starts with zeros.
-        let zeros = [UInt8](repeating: 0, count: GPUShaderInterface.maximumUniformByteCount)
-        zeros.withUnsafeBytes { setUniformBytes($0) }
+        setUniformBytes(UnsafeRawBufferPointer(start: nil, count: 0))
         setViewport(fullArea)
         setScissor(area)
     }
 
     /// Binds `pipeline`, which must have been made for the pass's color format, sample count and stencil.
     ///
-    /// A pipeline with another texture set layout disturbs the bound textures, so they are bound again.
+    /// A refused pipeline unbinds the one before, so draws are skipped until a pipeline that fits is set. Either way
+    /// the textures are unbound until `setTextures` binds them for the new pipeline.
     public func setPipeline(_ pipeline: VulkanPipeline) {
-        guard let slot = passSlot, let pass = frame?.pass, pipeline.renderPassKey == pass.renderPassKey else {
+        guard let slot = passSlot, let pass = frame?.pass else {
+            return
+        }
+
+        frame?.pass?.pipeline = nil
+        frame?.pass?.texturesAreBound = false
+        if pipeline.renderPassKey != pass.renderPassKey {
             return
         }
 
         context.functions.vkCmdBindPipeline(slot.commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.pipeline)
         slot.retained.append(pipeline)
         frame?.pass?.pipeline = pipeline
-        if pass.pipeline?.textureSetLayout == pipeline.textureSetLayout {
-            return
-        }
-
-        frame?.pass?.texturesAreBound = false
-        if let textureBindings = pass.textureBindings {
-            setTextures(textureBindings)
-        }
     }
 
     public func endPass() {

@@ -83,24 +83,29 @@ extension VulkanDevice {
 
     /// Binds `bindings` as set 0, each a combined image sampler at the binding of its slot.
     ///
-    /// A binding without a sampler takes its slot's fixed sampler, which the set layout already holds. Bindings are
-    /// skipped unless there is one per slot, each slot has a sampler, and every texture can be sampled.
+    /// A binding without a sampler takes its slot's fixed sampler, which the set layout already holds. Bindings beyond
+    /// the pipeline's slots are ignored. A refused call unbinds the textures before it, and nothing is bound unless
+    /// every slot has a binding that fits it, of a texture other than the pass's target.
     public func setTextures(_ bindings: [GPUTextureBinding<VulkanTexture, VulkanSampler>]) {
-        guard let slot = passSlot, let pipeline = frame?.pass?.pipeline else {
+        guard let slot = passSlot, let pass = frame?.pass, let pipeline = pass.pipeline else {
             return
         }
 
-        let eachSlotHasSampler = zip(bindings, pipeline.fixedSamplers).allSatisfy { ($0.sampler ?? $1) != nil }
+        frame?.pass?.texturesAreBound = false
+
+        let bindingsInSlots = bindings.prefix(pipeline.textureSlotCount)
+        let slotsFit = zip(bindingsInSlots, pipeline.fixedSamplers).allSatisfy { Self.slotFits($0, fixedSampler: $1) }
+        let targetIsUnbound = bindingsInSlots.allSatisfy { $0.texture !== pass.targetTexture }
         guard
-            bindings.count == pipeline.textureSlotCount,
-            eachSlotHasSampler,
-            bindings.allSatisfy({ $0.texture.isSampleable }),
+            bindingsInSlots.count == pipeline.textureSlotCount,
+            slotsFit,
+            targetIsUnbound,
             let descriptorSet = slot.allocateDescriptorSet(layout: pipeline.textureSetLayout)
         else {
             return
         }
 
-        let images = bindings.map {
+        let images = bindingsInSlots.map {
             VkDescriptorImageInfo(
                 sampler: $0.sampler?.sampler,
                 imageView: $0.texture.view,
@@ -129,9 +134,8 @@ extension VulkanDevice {
             nil
         )
 
-        slot.retained.append(contentsOf: bindings.map { $0.texture })
-        slot.retained.append(contentsOf: bindings.compactMap { $0.sampler })
-        frame?.pass?.textureBindings = bindings
+        slot.retained.append(contentsOf: bindingsInSlots.map { $0.texture })
+        slot.retained.append(contentsOf: bindingsInSlots.compactMap { $0.sampler })
         frame?.pass?.texturesAreBound = true
     }
 
@@ -147,6 +151,23 @@ extension VulkanDevice {
         )
 
         return result == VK_SUCCESS ? nonNull(layout) : nil
+    }
+
+    /// Whether `binding` can fill a texture slot whose fixed sampler is `fixedSampler`.
+    ///
+    /// The slot needs a sampler, and the texture must be sampleable. A view made with a YCbCr conversion is sampled
+    /// only through a fixed sampler with the same conversion, and a view without one only through a sampler without
+    /// one.
+    private static func slotFits(
+        _ binding: GPUTextureBinding<VulkanTexture, VulkanSampler>,
+        fixedSampler: VulkanSampler?
+    ) -> Bool {
+        guard let sampler = fixedSampler ?? binding.sampler, binding.texture.isSampleable else {
+            return false
+        }
+
+        let conversionIsFixed = sampler.conversion == nil || fixedSampler != nil
+        return binding.texture.conversion == sampler.conversion && conversionIsFixed
     }
 }
 #endif

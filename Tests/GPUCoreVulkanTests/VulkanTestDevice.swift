@@ -1,7 +1,7 @@
 #if os(Android) || os(Linux)
 import CVulkan
 import GPUCore
-import GPUCoreVulkan
+@testable import GPUCoreVulkan
 import Testing
 
 /// A device on the first usable Vulkan device, and what the tests draw with.
@@ -13,13 +13,21 @@ final class VulkanTestDevice {
     let context: VulkanContext
     let device: VulkanDevice
 
-    /// Nil, which passes the test, on a host without a Vulkan loader, unless `GPUCORE_VULKAN_EXPECT_DEVICES` is set.
-    init?(surfaces: Bool) throws {
+    convenience init(surfaces: Bool) throws {
+        try self.init(surfaces: surfaces, replacingFunctions: { _ in })
+    }
+
+    /// Skips the test on a host without a Vulkan loader.
+    ///
+    /// It fails the test there instead when `GPUCORE_VULKAN_EXPECT_DEVICES` is set. `replacingFunctions` may replace
+    /// device functions, to inject faults.
+    init(surfaces: Bool, replacingFunctions: (inout VulkanFunctions) -> Void) throws {
         do {
-            context = try VulkanContext(options: .fromEnvironment(surfaces: surfaces))
+            let options = VulkanContext.Options.fromEnvironment(surfaces: surfaces)
+            context = try VulkanContext(options: options, replacingFunctions: replacingFunctions)
         } catch .noLoader {
             #expect(VulkanContextTests.expectedDevices.isEmpty, "no Vulkan loader on this host")
-            return nil
+            try Test.cancel("no Vulkan loader on this host")
         }
 
         device = try #require(VulkanDevice(context: context))
@@ -71,7 +79,10 @@ final class VulkanTestDevice {
     }
 
     /// A pipeline filling the triangles of a vertex buffer of `float32x2` clip-space positions with a uniform color.
+    ///
+    /// It draws into targets of `colorFormat`.
     func makeFillPipeline(
+        colorFormat: GPUTextureFormat,
         sampleCount: Int,
         colorOutput: GPUColorOutput,
         stencil: GPUStencilState?
@@ -90,7 +101,7 @@ final class VulkanTestDevice {
             fragmentFunction: "main",
             vertexBuffers: [positions],
             textureSlots: [],
-            colorFormat: .rgba8Unorm,
+            colorFormat: colorFormat,
             sampleCount: sampleCount,
             colorOutput: colorOutput,
             stencil: stencil
@@ -125,8 +136,10 @@ final class VulkanTestDevice {
         drawTriangle()
     }
 
-    /// A pipeline sampling texture slot 0 over the whole target, with no vertex buffers.
-    func makeCopyPipeline(on copyingDevice: VulkanDevice) throws -> VulkanPipeline {
+    /// A pipeline sampling texture slot 0, with `fixedSampler` fixed into it, over the whole target.
+    ///
+    /// It has no vertex buffers.
+    func makeCopyPipeline(on copyingDevice: VulkanDevice, fixedSampler: VulkanSampler?) throws -> VulkanPipeline {
         // Runtime arrays, as SPIR-V from another compiler comes, where the fill pipeline takes the plugin's.
         let vertexWords = VulkanCopyShaders.vertex.indices.map { VulkanCopyShaders.vertex[$0] }
         let fragmentWords = VulkanCopyShaders.fragment.indices.map { VulkanCopyShaders.fragment[$0] }
@@ -137,7 +150,7 @@ final class VulkanTestDevice {
             vertexFunction: "main",
             fragmentFunction: "main",
             vertexBuffers: [],
-            textureSlots: [GPUTextureSlot(fixedSampler: nil)],
+            textureSlots: [GPUTextureSlot(fixedSampler: fixedSampler)],
             colorFormat: .rgba8Unorm,
             sampleCount: 1,
             colorOutput: .replace,

@@ -34,15 +34,17 @@ extension MetalDevice {
     /// Binds texture slot n as texture n with sampler n.
     ///
     /// A slot with a fixed sampler samples every binding with it. A slot without one takes the binding's sampler, and
-    /// stays unbound when the binding has none, so draws are skipped. Bindings beyond the pipeline's slots, and
-    /// textures that aren't sampled, are skipped.
+    /// stays unbound when the binding has none, so draws are skipped. Bindings beyond the pipeline's slots, textures
+    /// that aren't sampled and the pass's own target are skipped. Each call unbinds the textures before it.
     public func setTextures(_ bindings: [GPUTextureBinding<MetalTexture, MetalSampler>]) {
+        frame?.pass?.boundTextureSlots = []
         guard let pass = frame?.pass, let pipeline = pass.pipeline else {
             return
         }
 
         for (slot, (binding, fixedSampler)) in zip(bindings, pipeline.fixedSamplers).enumerated() {
-            guard binding.texture.isSampled, let sampler = fixedSampler ?? binding.sampler else {
+            let textureCanBeSampled = binding.texture.isSampled && binding.texture !== pass.targetTexture
+            guard textureCanBeSampled, let sampler = fixedSampler ?? binding.sampler else {
                 continue
             }
 

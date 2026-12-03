@@ -46,7 +46,18 @@ public final class VulkanContext: @unchecked Sendable {
     let messenger: VkDebugUtilsMessengerEXT?
     let queueLock = MutexGuarded(())
 
-    public init(options: Options) throws(VulkanContextError) {
+    public convenience init(options: Options) throws(VulkanContextError) {
+        try self.init(options: options, replacingFunctions: { _ in })
+    }
+
+    /// A context whose device functions `replacingFunctions` may replace.
+    ///
+    /// Production code makes contexts with `init(options:)`, which replaces nothing. Only tests replace functions, to
+    /// inject a driver's failures or see what the device records.
+    init(
+        options: Options,
+        replacingFunctions: (inout VulkanFunctions) -> Void
+    ) throws(VulkanContextError) {
         guard let loader = VulkanLoader(libraryNames: options.loaderLibraryNames) else {
             throw .noLoader
         }
@@ -81,7 +92,10 @@ public final class VulkanContext: @unchecked Sendable {
         physicalDevice = candidate.physicalDevice
         deviceReport = candidate.report
         self.device = device.handle
-        functions = device.functions
+
+        var functions = device.functions
+        replacingFunctions(&functions)
+        self.functions = functions
 
         queue = device.queue
         queueFamily = candidate.report.queueFamily

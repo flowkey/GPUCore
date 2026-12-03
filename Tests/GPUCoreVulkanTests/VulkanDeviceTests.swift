@@ -9,9 +9,7 @@ import Testing
     private static let blue = GPUColor(red: 0, green: 0, blue: 1, alpha: 1)
 
     @Test func uploadedRowsReadBackWithoutTheirPadding() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let texture = try test.makeTexture(width: 2, height: 2, format: .rgba8Unorm, sampleCount: 1, usage: .sampled)
         let paddedRows: [UInt8] = [1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 9, 10, 11, 12, 13, 14, 15, 16, 0, 0]
@@ -22,12 +20,16 @@ import Testing
     }
 
     @Test func aPassThatLoadsDrawsOnlyInsideItsArea() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let target = try test.makeColorTarget(width: 4, height: 4)
-        let pipeline = try test.makeFillPipeline(sampleCount: 1, colorOutput: .replace, stencil: nil)
+        let pipeline = try test.makeFillPipeline(
+            colorFormat: .rgba8Unorm,
+            sampleCount: 1,
+            colorOutput: .replace,
+            stencil: nil
+        )
+
         let triangle = try test.makeTriangle(above: -1)
         let leftHalf = GPUPixelRectangle(x: 0, y: 0, width: 2, height: 4)
 
@@ -47,12 +49,16 @@ import Testing
 
     /// Clip space has y up, so the upper half of clip space covers the target's first rows.
     @Test func theUpperHalfOfClipSpaceIsTheTopOfTheTarget() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let target = try test.makeColorTarget(width: 2, height: 4)
-        let pipeline = try test.makeFillPipeline(sampleCount: 1, colorOutput: .replace, stencil: nil)
+        let pipeline = try test.makeFillPipeline(
+            colorFormat: .rgba8Unorm,
+            sampleCount: 1,
+            colorOutput: .replace,
+            stencil: nil
+        )
+
         let upperHalf = try test.makeTriangle(above: 0)
 
         try test.device.beginFrame()
@@ -68,9 +74,7 @@ import Testing
     }
 
     @Test func aSecondDeviceOnTheContextSamplesWhatTheFirstDrew() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let secondDevice = try #require(VulkanDevice(context: test.context))
         let drawn = try test.makeColorTarget(width: 4, height: 4)
@@ -92,7 +96,7 @@ import Testing
         test.device.endPass()
         try test.device.endFrame()
 
-        let pipeline = try test.makeCopyPipeline(on: secondDevice)
+        let pipeline = try test.makeCopyPipeline(on: secondDevice, fixedSampler: nil)
         try secondDevice.beginFrame()
         try secondDevice.beginPass(VulkanTestDevice.pass(into: copy, clearColor: Self.blue, area: nil))
         try VulkanTestDevice.copy(drawn, with: pipeline, on: secondDevice)
@@ -106,9 +110,7 @@ import Testing
 
     /// The stencil of the scissored left half lets only the left half of the second draw through.
     @Test func aMultisampledPassWithAStencilResolvesIntoItsTarget() throws {
-        guard let test = try VulkanTestDevice(surfaces: false) else {
-            return
-        }
+        let test = try VulkanTestDevice(surfaces: false)
 
         let target = try test.makeColorTarget(width: 4, height: 4)
         let multisampled = try test.makeTexture(
@@ -142,12 +144,14 @@ import Testing
     ) throws {
         let stencilStates = VulkanTestDevice.stencilMarking
         let markPipeline = try test.makeFillPipeline(
+            colorFormat: .rgba8Unorm,
             sampleCount: sampleCount,
             colorOutput: .none,
             stencil: stencilStates.marking
         )
 
         let fillPipeline = try test.makeFillPipeline(
+            colorFormat: .rgba8Unorm,
             sampleCount: sampleCount,
             colorOutput: .replace,
             stencil: stencilStates.insideMarkTest

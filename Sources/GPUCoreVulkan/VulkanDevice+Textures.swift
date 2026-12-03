@@ -16,7 +16,7 @@ extension VulkanDevice {
         if texture.usage.contains(.sampled) {
             let shaderRead = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
             let allLevels = 0 ..< texture.mipLevelCount
-            pendingCommands.append(VulkanPendingCommand(record: { [self] commandBuffer in
+            pendingCommands.append(VulkanPendingCommand(record: { [unowned self] commandBuffer in
                 barrier(texture, levels: allLevels, from: VK_IMAGE_LAYOUT_UNDEFINED, to: shaderRead, in: commandBuffer)
             }))
 
@@ -54,7 +54,7 @@ extension VulkanDevice {
             rowDestination.copyMemory(from: source + row * bytesPerRow, byteCount: packedBytesPerRow)
         }
 
-        pendingCommands.append(VulkanPendingCommand(record: { [self] commandBuffer in
+        pendingCommands.append(VulkanPendingCommand(record: { [unowned self] commandBuffer in
             transition(texture, to: VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, in: commandBuffer)
 
             var region = VkBufferImageCopy()
@@ -80,7 +80,7 @@ extension VulkanDevice {
             return
         }
 
-        pendingCommands.append(VulkanPendingCommand(record: { [self] commandBuffer in
+        pendingCommands.append(VulkanPendingCommand(record: { [unowned self] commandBuffer in
             transition(source, to: VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, in: commandBuffer)
             transition(destination, to: VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, in: commandBuffer)
 
@@ -108,7 +108,7 @@ extension VulkanDevice {
             return
         }
 
-        pendingCommands.append(VulkanPendingCommand(record: { [self] commandBuffer in
+        pendingCommands.append(VulkanPendingCommand(record: { [unowned self] commandBuffer in
             transition(texture, to: VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, in: commandBuffer)
             finishLevels(of: texture, in: commandBuffer)
         }))

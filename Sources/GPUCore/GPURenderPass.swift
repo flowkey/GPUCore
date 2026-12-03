@@ -34,7 +34,7 @@ public struct GPURenderPass<Texture, Drawable> {
 
 /// What a pass draws into.
 public enum GPURenderTarget<Texture, Drawable> {
-    /// A render target texture, which later passes and frames can sample when it is also `sampled`.
+    /// A texture that is both `sampled` and a render target, which later passes and frames can sample.
     case texture(Texture)
     /// The frame's drawable, presented when the frame ends.
     case drawable(Drawable)

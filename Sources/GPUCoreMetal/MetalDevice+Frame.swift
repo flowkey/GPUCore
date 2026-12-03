@@ -16,6 +16,8 @@ struct MetalPass {
     /// The pixels the pass draws into, which scissors are clipped to.
     var area: GPUPixelRectangle
     var attachmentFormats: MetalAttachmentFormats
+    /// The texture the pass draws into, which its draws can't sample. Nil for a drawable.
+    let targetTexture: MetalTexture?
     /// Nil until a pipeline that fits the pass's attachments is set.
     var pipeline: MetalPipeline? = nil
     /// Whether the scissor leaves any pixels. Metal refuses an empty scissor, so draws are skipped instead.
@@ -146,6 +148,7 @@ extension MetalDevice {
             encoder: encoder,
             area: area,
             attachmentFormats: Self.attachmentFormats(of: pass),
+            targetTexture: Self.targetTexture(of: pass),
             scissorHasPixels: true
         )
 
@@ -153,6 +156,13 @@ extension MetalDevice {
         setScissor(area)
         // Metal aborts a draw whose shaders read uniforms that were never set.
         setUniformBytes(UnsafeRawBufferPointer(start: nil, count: 0))
+    }
+
+    private static func targetTexture(of pass: GPURenderPass<MetalTexture, MetalDrawable>) -> MetalTexture? {
+        switch pass.target {
+        case .texture(let texture): texture
+        case .drawable: nil
+        }
     }
 
     public func endPass() {

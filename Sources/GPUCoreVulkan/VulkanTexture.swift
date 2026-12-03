@@ -116,6 +116,15 @@ public final class VulkanTexture: GPUTexture {
         return usage.contains(.sampled)
     }
 
+    /// The YCbCr conversion its view was made with, or nil for a view without one.
+    var conversion: VkSamplerYcbcrConversion? {
+        guard case .imported(_, let sampler) = ownership else {
+            return nil
+        }
+
+        return sampler.conversion
+    }
+
     /// The size of level 0, for copies.
     var extent: VkExtent3D {
         VkExtent3D(width: UInt32(clamping: width), height: UInt32(clamping: height), depth: 1)
