@@ -11,6 +11,7 @@ extension MetalDeviceTests {
         let device = fixture.device
         let image = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: .sampled))
         let target = try #require(fixture.makeTexture(size: 4, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
+
         let blackThenWhite = Fixture.repeated([0, 0, 0, 255, 255, 255, 255, 255], count: 2)
         blackThenWhite.withUnsafeBytes { device.replacePixels(of: image, with: $0, bytesPerRow: 8) }
 

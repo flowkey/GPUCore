@@ -36,7 +36,7 @@ import Testing
         let fixture = try #require(Fixture())
         let device = fixture.device
         let target = try #require(fixture.makeTexture(size: 4, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
-        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace))
+        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: nil))
 
         let corners: [Float] = [-1, -1, 3, -1, -1, 3]
         let buffer = try #require(device.makeBuffer(byteCount: 24))
@@ -59,7 +59,8 @@ import Testing
         let fixture = try #require(Fixture())
         let device = fixture.device
         let target = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
-        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .premultipliedOver))
+        let blendingPipeline = fixture.makeColorPipeline(colorOutput: .premultipliedOver, sampleCount: 1, stencil: nil)
+        let pipeline = try #require(blendingPipeline)
 
         let buffer = try #require(device.makeBuffer(byteCount: 24))
         let corners: [Float] = [-1, -1, 3, -1, -1, 3]
@@ -105,7 +106,7 @@ import Testing
         let fixture = try #require(Fixture())
         let device = fixture.device
         let target = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
-        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace))
+        let pipeline = try #require(fixture.makeColorPipeline(colorOutput: .replace, sampleCount: 1, stencil: nil))
 
         let small = try #require(device.makeBuffer(byteCount: 24))
         let corners: [Float] = [-1, -1, 3, -1, -1, 3]
