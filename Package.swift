@@ -3,8 +3,8 @@ import PackageDescription
 
 /// Whether to build for Embedded Swift, as a wasm module does.
 ///
-/// `GPUCORE_EMBEDDED=1` compiles the neutral module in Embedded mode. It leaves out everything that needs the full
-/// Swift runtime, which is the Vulkan backend, the shader plugin and the tests.
+/// `GPUCORE_EMBEDDED=1` compiles the neutral module in Embedded mode. It leaves out the Metal and Vulkan backends,
+/// the shader plugin and the tests, which need the full Swift runtime.
 ///
 /// The Embedded standard library is built for macOS 14 and iOS 18, so an Embedded build for an Apple host targets
 /// those.
@@ -17,6 +17,16 @@ let embeddedTargets: [Target] = [
 ]
 
 let runtimeTargets: [Target] = [
+    // Empty on platforms without Metal.
+    .target(
+        name: "GPUCoreMetal",
+        dependencies: ["GPUCore"],
+        linkerSettings: [
+            .linkedFramework("Metal", .when(platforms: [.macOS, .iOS])),
+            .linkedFramework("QuartzCore", .when(platforms: [.macOS, .iOS])),
+        ]
+    ),
+
     // The Khronos headers only. The loader is opened at run time, so nothing links libvulkan.
     .target(name: "CVulkan", exclude: ["README.md"]),
     // Empty on Apple platforms, which draw with Metal.
@@ -30,6 +40,7 @@ let runtimeTargets: [Target] = [
 
     .executableTarget(name: "CompileShadersTool", path: "Tools/CompileShaders"),
     .testTarget(name: "GPUCoreTests", dependencies: ["GPUCore"]),
+    .testTarget(name: "GPUCoreMetalTests", dependencies: ["GPUCore", "GPUCoreMetal"]),
     .testTarget(name: "GPUCoreVulkanTests", dependencies: ["GPUCore", "GPUCoreVulkan", "CVulkan"]),
 ]
 
@@ -38,6 +49,7 @@ let embeddedProducts: [Product] = [
 ]
 
 let runtimeProducts: [Product] = [
+    .library(name: "GPUCoreMetal", targets: ["GPUCoreMetal"]),
     .library(name: "GPUCoreVulkan", targets: ["GPUCoreVulkan"]),
     .plugin(name: "CompileShaders", targets: ["CompileShaders"]),
 ]
