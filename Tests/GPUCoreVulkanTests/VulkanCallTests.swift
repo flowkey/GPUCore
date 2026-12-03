@@ -1,5 +1,6 @@
 #if os(Android) || os(Linux)
 import CVulkan
+import GPUCoreVulkan
 import Synchronization
 import Testing
 
@@ -17,9 +18,9 @@ import Testing
     @Test func aShaderModuleTooLargeToMeasureIsRefused() throws {
         let device = try #require(OpaquePointer(bitPattern: 0x10))
         let code = try #require(UnsafePointer<UInt32>(bitPattern: 0x10))
-        var module: VkShaderModule?
-        // 2^62 words are 2^64 bytes, which wrap to 0.
-        let wordCount = 1 << 62
+        var module: VulkanNullable<VkShaderModule> = VK_NULL_HANDLE
+        // 2^(bits - 2) words are 2^bits bytes, which wrap to 0.
+        let wordCount = 1 << (Int.bitWidth - 2)
 
         let result = CVulkanCreateShaderModule(Self.countingCreateShaderModule, device, wordCount, code, &module)
         #expect(result == VK_ERROR_INITIALIZATION_FAILED)

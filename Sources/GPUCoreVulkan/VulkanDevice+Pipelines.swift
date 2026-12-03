@@ -107,7 +107,7 @@ extension VulkanDevice {
 
         let images = bindingsInSlots.map {
             VkDescriptorImageInfo(
-                sampler: $0.sampler?.sampler,
+                sampler: $0.sampler?.sampler ?? VK_NULL_HANDLE,
                 imageView: $0.texture.view,
                 imageLayout: VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
             )
@@ -122,7 +122,7 @@ extension VulkanDevice {
             images
         )
 
-        var setToBind: VkDescriptorSet? = descriptorSet
+        var setToBind: VulkanNullable<VkDescriptorSet> = descriptorSet
         context.functions.vkCmdBindDescriptorSets(
             slot.commandBuffer,
             VK_PIPELINE_BIND_POINT_GRAPHICS,

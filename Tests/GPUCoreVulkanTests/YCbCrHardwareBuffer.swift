@@ -4,7 +4,7 @@ import Android
 /// An `AHardwareBuffer` in the YCbCr 4:2:0 format video decoders write, filled by the CPU.
 ///
 /// The native window library is opened at run time, so the test target links nothing more. Its structs are written
-/// and read at their C offsets, which the NDK fixes for every 64-bit ABI.
+/// and read at their C offsets, which the NDK fixes for every ABI of a pointer size.
 final class YCbCrHardwareBuffer {
     private typealias Allocate = @convention(c) (
         _ description: UnsafeRawPointer,
@@ -28,6 +28,8 @@ final class YCbCrHardwareBuffer {
     private static let cpuWriteOften: UInt64 = 0x30
     /// `AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE`.
     private static let gpuSampledImage: UInt64 = 0x100
+    /// The size and alignment of a plane's data pointer, which set where each plane and its strides start.
+    private static let pointerSize = MemoryLayout<UnsafeMutableRawPointer>.size
 
     /// The `AHardwareBuffer *`.
     let buffer: OpaquePointer
@@ -85,8 +87,10 @@ final class YCbCrHardwareBuffer {
     ///
     /// False when the buffer can't be locked or doesn't have three planes.
     func fill(topLuma: UInt8, bottomLuma: UInt8) -> Bool {
-        // `AHardwareBuffer_Planes` has a 32-bit plane count, then from offset 8 four planes of 16 bytes each.
-        let planes = UnsafeMutableRawPointer.allocate(byteCount: 72, alignment: 8)
+        // `AHardwareBuffer_Planes` has a 32-bit plane count, then, aligned to a pointer, four planes of a pointer and two
+        // 32-bit strides each.
+        let planeSize = Self.pointerSize + 8
+        let planes = UnsafeMutableRawPointer.allocate(byteCount: Self.pointerSize + 4 * planeSize, alignment: 8)
         defer { planes.deallocate() }
         guard lockPlanes(buffer, Self.cpuWriteOften, -1, nil, planes) == 0 else {
             return false
@@ -99,7 +103,7 @@ final class YCbCrHardwareBuffer {
 
         for planeIndex in 0 ..< 3 {
             let isLuma = planeIndex == 0
-            let plane = planes + 8 + 16 * planeIndex
+            let plane = planes + Self.pointerSize + planeSize * planeIndex
             let planeHeight = isLuma ? height : height / 2
             let values = (0 ..< planeHeight).map { isLuma ? ($0 < planeHeight / 2 ? topLuma : bottomLuma) : 128 }
             guard write(rowValues: values, planeWidth: isLuma ? width : width / 2, plane: plane) else {
@@ -118,8 +122,8 @@ final class YCbCrHardwareBuffer {
             return false
         }
 
-        let pixelStride = Int(plane.load(fromByteOffset: 8, as: UInt32.self))
-        let rowStride = Int(plane.load(fromByteOffset: 12, as: UInt32.self))
+        let pixelStride = Int(plane.load(fromByteOffset: Self.pointerSize, as: UInt32.self))
+        let rowStride = Int(plane.load(fromByteOffset: Self.pointerSize + 4, as: UInt32.self))
         for (row, value) in rowValues.enumerated() {
             for column in 0 ..< planeWidth {
                 data.storeBytes(of: value, toByteOffset: row * rowStride + column * pixelStride, as: UInt8.self)
