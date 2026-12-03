@@ -45,6 +45,45 @@ import Testing
         #endif
     }
 
+    /// A slot that converts YCbCr takes only a view with its conversion, and a slot that doesn't takes none.
+    @Test func aBindingIsRefusedBySlotsOfAnotherConversion() throws {
+        #if os(Android)
+        let (test, buffer) = try Self.prepare()
+        let sampler = try Self.makeConvertingSampler(for: buffer, on: test)
+        let texture = try #require(
+            test.device.makeTexture(hardwareBuffer: buffer.buffer, width: 16, height: 16, sampler: sampler)
+        )
+
+        let converting = try test.makeCopyPipeline(on: test.device, fixedSampler: sampler)
+        let plain = try test.makeCopyPipeline(on: test.device, fixedSampler: nil)
+
+        let image = try test.makeColorTarget(width: 16, height: 16)
+        let target = try test.makeColorTarget(width: 16, height: 16)
+        let nearest = GPUSamplerDescriptor(filtersLinearly: false, filtersMipmapsLinearly: false)
+        let plainSampler = try #require(test.device.makeSampler(nearest))
+
+        try test.device.beginFrame()
+        try test.device.beginPass(VulkanTestDevice.pass(into: target, clearColor: nil, area: nil))
+
+        test.device.setPipeline(plain)
+        test.device.setTextures([GPUTextureBinding(texture: texture, sampler: plainSampler)])
+        #expect(test.device.frame?.pass?.texturesAreBound == false)
+
+        // Switching pipelines rebinds the plain image, which the converting slot must refuse.
+        test.device.setTextures([GPUTextureBinding(texture: image, sampler: plainSampler)])
+        test.drawTriangle()
+        test.device.setPipeline(converting)
+        #expect(test.device.frame?.pass?.texturesAreBound == false)
+
+        test.device.endPass()
+        try test.device.endFrame()
+        withExtendedLifetime(buffer) {}
+        test.finish()
+        #else
+        try Test.cancel("AHardwareBuffer exists only on Android")
+        #endif
+    }
+
     #if os(Android)
     /// A device that imports hardware buffers, and a 16 by 16 buffer whose top half is white and bottom half black.
     private static func prepare() throws -> (VulkanTestDevice, YCbCrHardwareBuffer) {
