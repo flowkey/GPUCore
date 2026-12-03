@@ -81,5 +81,31 @@ extension MetalDeviceTests {
         #expect(MetalTexture(readable, sampledTexture: readable, format: .bgra8Unorm, isSampled: true) == nil)
         #expect(MetalTexture(unreadable, sampledTexture: unreadable, format: .rgba8Unorm, isSampled: true) == nil)
     }
+
+    @Test func aWrappedStencilThatIsNoRenderTargetIsRefused() throws {
+        let fixture = try #require(Fixture())
+        let device = fixture.device
+        let target = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .stencil8,
+            width: 2,
+            height: 2,
+            mipmapped: false
+        )
+
+        descriptor.usage = .shaderRead
+        descriptor.storageMode = .private
+        let metalTexture = try #require(device.device.makeTexture(descriptor: descriptor))
+
+        let unsampled = MetalTexture(metalTexture, sampledTexture: metalTexture, format: .stencil8, isSampled: false)
+        let sampled = MetalTexture(metalTexture, sampledTexture: metalTexture, format: .stencil8, isSampled: true)
+        let stencil = try #require(unsampled)
+        #expect(sampled == nil)
+
+        let pass = Fixture.pass(into: target, stencil: stencil, clearColor: Fixture.red)
+        try device.beginFrame()
+        #expect(throws: GPUError.invalidUse) { try device.beginPass(pass) }
+        try device.endFrame()
+    }
 }
 #endif

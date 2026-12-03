@@ -42,10 +42,11 @@ public final class MetalTexture: GPUTexture {
 
     /// Wraps a texture another renderer made on the same device.
     ///
-    /// Nil when its pixel format isn't `format`'s, or when it is sampled but multisampled or not readable by shaders.
+    /// Nil when its pixel format isn't `format`'s, or when it is sampled but multisampled, a stencil or not readable by
+    /// shaders.
     public init?(_ texture: any MTLTexture, sampledTexture: any MTLTexture, format: GPUTextureFormat, isSampled: Bool) {
-        let samplingFits = !isSampled || (texture.sampleCount == 1 && texture.usage.contains(.shaderRead))
-        guard texture.pixelFormat == format.metalPixelFormat, samplingFits else {
+        let isSampleable = texture.sampleCount == 1 && texture.usage.contains(.shaderRead) && format != .stencil8
+        guard texture.pixelFormat == format.metalPixelFormat, isSampleable || !isSampled else {
             return nil
         }
 
