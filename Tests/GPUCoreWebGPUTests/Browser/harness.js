@@ -12,7 +12,7 @@ let current = null;
 
 function fail(message) {
     if (current) current.failures.push(message);
-    else post("/result", { name: "(between tests)", failures: [message] });
+    else post("/failure", message);
 }
 
 // The imports of the test module besides WebGPU, with WASI calls that write to the console and fail nothing else.
@@ -60,7 +60,8 @@ function makeHarnessImports(bridge, device) {
         },
     };
 
-    const seekIsUnsupported = 70; // WASI's ESPIPE
+    // WASI's ESPIPE. The console has no position to seek to.
+    const illegalSeekError = 70;
     const wasi = {
         fd_write(descriptor, vectors, vectorCount, writtenPointer) {
             const view = new DataView(bridge.memory.buffer);
@@ -80,7 +81,7 @@ function makeHarnessImports(bridge, device) {
             return 0;
         },
 
-        fd_seek: () => seekIsUnsupported,
+        fd_seek: () => illegalSeekError,
         fd_close: () => 0,
         random_get(pointer, count) {
             crypto.getRandomValues(new Uint8Array(bridge.memory.buffer, pointer, count));
@@ -93,7 +94,7 @@ function makeHarnessImports(bridge, device) {
 
 async function runTests() {
     const adapter = await navigator.gpu?.requestAdapter();
-    if (!adapter) return post("/result", { name: "(setup)", failures: ["The browser has no WebGPU adapter"] });
+    if (!adapter) return fail("The browser has no WebGPU adapter");
 
     const device = await adapter.requestDevice();
     device.onuncapturederror = (event) => fail(`Uncaptured WebGPU error: ${event.error.message}`);
@@ -137,5 +138,5 @@ async function runTests() {
 }
 
 runTests()
-    .catch((error) => post("/result", { name: "(harness)", failures: [`${error}\n${error.stack}`] }))
+    .catch((error) => fail(`${error}\n${error.stack}`))
     .finally(() => post("/done", {}));
