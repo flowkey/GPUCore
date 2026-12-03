@@ -1,5 +1,0 @@
-// Dawn's webgpu.h (v20260423.175430), whose struct layout the browser's WebGPU bridge reads on wasm32.
-module CWebGPU [system] {
-    header "webgpu/webgpu.h"
-    export *
-}
