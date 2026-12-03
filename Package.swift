@@ -27,7 +27,7 @@ let runtimeTargets: [Target] = [
         ]
     ),
 
-    // The Khronos headers only. The loader is opened at run time, so nothing links libvulkan.
+    // The Khronos headers and the static inline wrappers. The loader is opened at run time, so nothing links libvulkan.
     .target(name: "CVulkan", exclude: ["README.md"]),
     // Empty on Apple platforms, which draw with Metal.
     .target(name: "GPUCoreVulkan", dependencies: ["GPUCore", "CVulkan"]),
