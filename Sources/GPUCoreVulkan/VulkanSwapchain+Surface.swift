@@ -41,7 +41,8 @@ extension VulkanSwapchain {
 
     public static func compositeAlpha(_ supported: VkCompositeAlphaFlagsKHR) -> VkCompositeAlphaFlagBitsKHR {
         let preferredModes = [VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR, VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR]
-        return preferredModes.first { supported & $0.rawValue != 0 } ?? VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR
+        let supportedMode = preferredModes.first(where: { supported & $0.rawValue != 0 })
+        return supportedMode ?? VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR
     }
 
     /// Whether the surface now reports a fixed extent, or a rotation, other than the swapchain's.

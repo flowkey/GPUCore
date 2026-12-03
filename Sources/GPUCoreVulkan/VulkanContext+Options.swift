@@ -13,6 +13,7 @@ extension VulkanContext {
         /// The platform's surface extension is `VK_KHR_android_surface` on Android and `VK_EXT_headless_surface`
         /// elsewhere. Offscreen-only hosts leave it off.
         public var surfaces: Bool
+
         /// Turns on `VK_LAYER_KHRONOS_validation` when it is installed.
         public var validation: Bool
         /// Synchronization validation, when validation is on.
@@ -39,7 +40,7 @@ extension VulkanContext {
         /// The options the environment asks for, with `surfaces` as given.
         ///
         /// - `GPUCORE_VULKAN_VALIDATION=1` turns validation on.
-        /// - `GPUCORE_VULKAN_SYNC_VALIDATION=0` turns synchronization validation off.
+        /// - `GPUCORE_VULKAN_SYNCHRONIZATION_VALIDATION=0` turns synchronization validation off.
         /// - `GPUCORE_VULKAN_DEVICE` filters devices by name.
         /// - `GPUCORE_VULKAN_LOADER` names the loader library, instead of the platform's.
         public static func fromEnvironment(surfaces: Bool) -> Options {
@@ -61,7 +62,7 @@ extension VulkanContext {
     /// The environment variables `Options.fromEnvironment` reads.
     enum EnvironmentVariable: String {
         case validation = "GPUCORE_VULKAN_VALIDATION"
-        case synchronizationValidation = "GPUCORE_VULKAN_SYNC_VALIDATION"
+        case synchronizationValidation = "GPUCORE_VULKAN_SYNCHRONIZATION_VALIDATION"
         case deviceNameFilter = "GPUCORE_VULKAN_DEVICE"
         case loaderLibrary = "GPUCORE_VULKAN_LOADER"
     }

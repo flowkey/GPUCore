@@ -33,7 +33,7 @@ do {
         #if os(Android) || os(Linux)
         /// The SPIR-V of \(sources), for Vulkan 1.1.
         enum \(typeName) {
-        \(declarations.joined())}
+        \(declarations.joined(separator: "\n"))}
         #endif
 
         """

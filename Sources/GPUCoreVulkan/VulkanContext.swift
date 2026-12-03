@@ -26,16 +26,16 @@ public final class VulkanContext: @unchecked Sendable {
     public let pipelineCache: VkPipelineCache
 
     public let memory: VulkanMemory
-    /// `S8_UINT`, or a depth-stencil fallback (`D24_UNORM_S8_UINT`, `D32_SFLOAT_S8_UINT`) whose depth is never used.
+    /// `S8_UINT`, or the depth-stencil fallback `D24_UNORM_S8_UINT` or `D32_SFLOAT_S8_UINT`, whose depth is never used.
     public let stencilFormat: VkFormat
-    /// The aspect of stencil image views: stencil only, or depth and stencil for the fallbacks.
+    /// The aspect of stencil image views, with depth for the depth-stencil fallbacks.
     public let stencilAspect: VkImageAspectFlags
-    /// Imports Android hardware buffers as sampled images with YCbCr conversion; nil where the device cannot.
+    /// Imports Android hardware buffers as sampled images with YCbCr conversion, or nil where the device cannot.
     public let hardwareBuffers: VulkanHardwareBufferFunctions?
 
     /// The chosen device as `deviceReports` reports it.
     public let deviceReport: VulkanDeviceReport
-    /// Whether surfaces (the swapchain extension, and the platform's surface extension) are enabled.
+    /// Whether the swapchain extension and the platform's surface extension are enabled.
     public let surfacesEnabled: Bool
     /// Whether `VK_LAYER_KHRONOS_validation` is on.
     public let validationEnabled: Bool
@@ -45,8 +45,6 @@ public final class VulkanContext: @unchecked Sendable {
 
     let messenger: VkDebugUtilsMessengerEXT?
     let queueLock = MutexGuarded(())
-    /// The last identity handed out by `makeIdentity`.
-    let lastIdentity = MutexGuarded<UInt64>(0)
 
     public init(options: Options) throws(VulkanContextError) {
         guard let loader = VulkanLoader(libraryNames: options.loaderLibraryNames) else {
@@ -74,22 +72,27 @@ public final class VulkanContext: @unchecked Sendable {
         self.instance = instance.handle
         instanceFunctions = instance.functions
         messenger = instance.messenger
+
+        surfacesEnabled = options.surfaces
         validationEnabled = instance.validation
         synchronizationValidationEnabled = instance.synchronizationValidation
-        surfacesEnabled = options.surfaces
         self.validationLog = validationLog
+
         physicalDevice = candidate.physicalDevice
         deviceReport = candidate.report
         self.device = device.handle
         functions = device.functions
+
         queue = device.queue
         queueFamily = candidate.report.queueFamily
         pipelineCache = device.pipelineCache
         hardwareBuffers = device.hardwareBuffers
+
+        let stencilBit = VK_IMAGE_ASPECT_STENCIL_BIT.rawValue
+        let depthBit = VK_IMAGE_ASPECT_DEPTH_BIT.rawValue
+        let aspectBits = candidate.report.stencilFormat == VK_FORMAT_S8_UINT ? stencilBit : depthBit | stencilBit
         stencilFormat = candidate.report.stencilFormat
-        stencilAspect = candidate.report.stencilFormat == VK_FORMAT_S8_UINT
-            ? VkImageAspectFlags(VK_IMAGE_ASPECT_STENCIL_BIT.rawValue)
-            : VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT.rawValue | VK_IMAGE_ASPECT_STENCIL_BIT.rawValue)
+        stencilAspect = VkImageAspectFlags(aspectBits)
 
         var memoryProperties = VkPhysicalDeviceMemoryProperties()
         instance.functions.vkGetPhysicalDeviceMemoryProperties(candidate.physicalDevice, &memoryProperties)
@@ -111,16 +114,6 @@ public final class VulkanContext: @unchecked Sendable {
     public func withQueue(_ body: (VkQueue) -> VkResult) -> VkResult {
         queueLock.withLock { _ in body(queue) }
     }
-
-    /// A number no earlier call on this context returned.
-    ///
-    /// Renderers key framebuffers by the identities of their images, which recycled Vulkan handles cannot repeat.
-    public func makeIdentity() -> UInt64 {
-        lastIdentity.withLock { identity in
-            identity += 1
-            return identity
-        }
-    }
 }
 
 /// Why no context could be made.
@@ -132,10 +125,10 @@ public enum VulkanContextError: Error {
 
     case instanceFailed(VkResult)
     case missingFunction(StaticString)
-    /// A requested instance extension (surfaces) is not available.
+    /// A requested surface instance extension is not available.
     case missingInstanceExtension(StaticString)
 
-    /// Every device was rejected or filtered out; each report says why.
+    /// Every device was rejected or filtered out, and each report says why.
     case noSuitableDevice([VulkanDeviceReport])
     case deviceFailed(VkResult)
 }

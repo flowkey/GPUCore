@@ -1,13 +1,13 @@
 #if os(Android) || os(Linux)
 import CVulkan
 
-/// Device memory without an allocator library: one `VkDeviceMemory` per resource.
+/// Device memory without an allocator library, with one `VkDeviceMemory` per resource.
 ///
-/// A renderer holds a few dozen allocations at most (geometry buffers, attachments, staging chunks). That is far below
-/// the guaranteed `maxMemoryAllocationCount` of 4096. Dedicated allocations make `bufferImageGranularity` and
+/// A renderer holds a few dozen allocations at most, for its geometry buffers, attachments and staging chunks. That is
+/// far below the guaranteed `maxMemoryAllocationCount` of 4096. Dedicated allocations make `bufferImageGranularity` and
 /// suballocation irrelevant.
 public struct VulkanMemory {
-    /// One memory type of the device: its index and property flags.
+    /// One memory type of the device, with its index and property flags.
     public struct MemoryType: Equatable, Sendable {
         public var index: UInt32
         public var flags: VkMemoryPropertyFlags
@@ -34,11 +34,13 @@ public struct VulkanMemory {
     }
 
     public init(_ properties: VkPhysicalDeviceMemoryProperties) {
-        let types = withUnsafeBytes(of: properties.memoryTypes) { bytes in
-            bytes.bindMemory(to: VkMemoryType.self)
-                .prefix(Int(properties.memoryTypeCount))
-                .enumerated()
-                .map { MemoryType(index: UInt32($0.offset), flags: $0.element.propertyFlags) }
+        let typeCount = Int(clamping: properties.memoryTypeCount)
+        let memoryTypes = withUnsafeBytes(of: properties.memoryTypes) { bytes in
+            Array(bytes.bindMemory(to: VkMemoryType.self).prefix(typeCount))
+        }
+
+        let types = memoryTypes.enumerated().map {
+            MemoryType(index: UInt32(clamping: $0.offset), flags: $0.element.propertyFlags)
         }
 
         self.init(types: types)
@@ -57,7 +59,7 @@ public struct VulkanMemory {
             allowedTypeBits & (1 << $0.index) != 0 && $0.flags & required == required
         }
 
-        return candidates.first { $0.flags & preferred == preferred } ?? candidates.first
+        return candidates.first(where: { $0.flags & preferred == preferred }) ?? candidates.first
     }
 
     /// Allocates `requirements.size` bytes of a type picked as by `pick`.
@@ -75,13 +77,14 @@ public struct VulkanMemory {
             return nil
         }
 
-        var allocateInfo = VkMemoryAllocateInfo()
-        allocateInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO
-        allocateInfo.allocationSize = requirements.size
-        allocateInfo.memoryTypeIndex = memoryType.index
+        var allocationDescription = VkMemoryAllocateInfo()
+        allocationDescription.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO
+        allocationDescription.allocationSize = requirements.size
+        allocationDescription.memoryTypeIndex = memoryType.index
+
         var memory: VulkanNullable<VkDeviceMemory> = VK_NULL_HANDLE
         guard
-            functions.vkAllocateMemory(device, &allocateInfo, nil, &memory) == VK_SUCCESS,
+            functions.vkAllocateMemory(device, &allocationDescription, nil, &memory) == VK_SUCCESS,
             let memory = nonNull(memory)
         else {
             return nil
@@ -98,27 +101,28 @@ public struct VulkanMemory {
 extension VulkanMemory {
     /// The flags for each kind of resource a backend makes.
     public enum Use {
-        /// Geometry buffers: device-local.
+        /// Device-local geometry buffers.
         case geometry
-        /// Staging chunks: host-visible and coherent, persistently mapped.
+        /// Host-visible and coherent staging chunks, persistently mapped.
         case staging
-        /// Multisampled color and stencil: lazily allocated when a type allows it, else device-local.
+        /// Multisampled color and stencil, lazily allocated when a type allows it and device-local otherwise.
         ///
         /// Lazily allocated memory is tile memory on tilers.
         case transientAttachment
-        /// Test read-back: host-visible, and cached when possible, which is then invalidated before reading.
+        /// Host-visible memory for test read-back, cached when possible.
+        ///
+        /// Cached memory is invalidated before reading.
         case readBack
 
         public var required: VkMemoryPropertyFlags {
             switch self {
-            case .geometry, .transientAttachment:
-                VkMemoryPropertyFlags(VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT.rawValue)
+            case .geometry, .transientAttachment: VkMemoryPropertyFlags(VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT.rawValue)
+            case .readBack: VkMemoryPropertyFlags(VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT.rawValue)
+
             case .staging:
                 VkMemoryPropertyFlags(
                     VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT.rawValue | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT.rawValue
                 )
-            case .readBack:
-                VkMemoryPropertyFlags(VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT.rawValue)
             }
         }
 

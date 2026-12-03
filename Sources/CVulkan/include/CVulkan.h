@@ -11,6 +11,7 @@
 #endif
 #include "vulkan/vulkan.h"
 #include "CVulkanDeviceCalls.h"
-#include "CVulkanCalls.h"
+#include "CVulkanPipelineCalls.h"
+#include "CVulkanPassCalls.h"
 
 #endif

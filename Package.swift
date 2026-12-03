@@ -27,7 +27,7 @@ let runtimeTargets: [Target] = [
         ]
     ),
 
-    // The Khronos headers only. The loader is opened at run time, so nothing links libvulkan.
+    // The Khronos headers and the static inline wrappers. The loader is opened at run time, so nothing links libvulkan.
     .target(name: "CVulkan", exclude: ["README.md"]),
     // Empty on Apple platforms, which draw with Metal.
     .target(name: "GPUCoreVulkan", dependencies: ["GPUCore", "CVulkan"]),
@@ -41,7 +41,12 @@ let runtimeTargets: [Target] = [
     .executableTarget(name: "CompileShadersTool", path: "Tools/CompileShaders"),
     .testTarget(name: "GPUCoreTests", dependencies: ["GPUCore"]),
     .testTarget(name: "GPUCoreMetalTests", dependencies: ["GPUCore", "GPUCoreMetal"]),
-    .testTarget(name: "GPUCoreVulkanTests", dependencies: ["GPUCore", "GPUCoreVulkan", "CVulkan"]),
+    .testTarget(
+        name: "GPUCoreVulkanTests",
+        dependencies: ["GPUCore", "GPUCoreVulkan", "CVulkan"],
+        // The GLSL its SPIR-V tables were compiled from.
+        exclude: ["Shaders"]
+    ),
 ]
 
 let embeddedProducts: [Product] = [

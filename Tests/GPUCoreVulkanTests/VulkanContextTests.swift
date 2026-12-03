@@ -1,6 +1,6 @@
 #if os(Android) || os(Linux)
 import CVulkan
-import GPUCoreVulkan
+@testable import GPUCoreVulkan
 import Testing
 #if canImport(Glibc)
 import Glibc
@@ -14,11 +14,15 @@ import Android
 /// devices that must be usable. `GPUCORE_VULKAN_VALIDATION=1` turns validation on, and every test then requires zero
 /// messages.
 @Suite(.serialized) struct VulkanContextTests {
-    static func environment(_ name: String) -> String? { getenv(name).map { String(cString: $0) } }
+    /// The environment variables only the tests read.
+    enum TestEnvironmentVariable: String {
+        case expectedDevices = "GPUCORE_VULKAN_EXPECT_DEVICES"
+    }
 
     /// The comma-separated device names in `GPUCORE_VULKAN_EXPECT_DEVICES`, which must be usable.
     static var expectedDevices: [Substring] {
-        (environment("GPUCORE_VULKAN_EXPECT_DEVICES") ?? "").split(separator: ",")
+        let names = getenv(TestEnvironmentVariable.expectedDevices.rawValue).map { String(cString: $0) }
+        return (names ?? "").split(separator: ",")
     }
 
     @Test func aContextOpensOnEveryUsableDeviceWithoutValidationMessages() throws {
@@ -40,7 +44,8 @@ import Android
 
         let usable = reports.filter { $0.rejection == nil }
         for expected in Self.expectedDevices {
-            #expect(usable.contains { $0.name.lowercased().contains(expected.lowercased()) }, "no usable \(expected)")
+            let expectedName = expected.lowercased()
+            #expect(usable.contains(where: { $0.name.lowercased().contains(expectedName) }), "no usable \(expected)")
         }
 
         for report in usable {
@@ -65,38 +70,35 @@ import Android
             #expect(context.synchronizationValidationEnabled)
         }
 
-        var bufferInfo = VkBufferCreateInfo()
-        bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO
-        bufferInfo.size = 65536
-        bufferInfo.usage = VkBufferUsageFlags(
+        var bufferDescription = VkBufferCreateInfo()
+        bufferDescription.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO
+        bufferDescription.size = 65536
+        bufferDescription.usage = VkBufferUsageFlags(
             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT.rawValue | VK_BUFFER_USAGE_TRANSFER_DST_BIT.rawValue
         )
 
-        var buffer: VulkanNullable<VkBuffer> = VK_NULL_HANDLE
-        #expect(context.functions.vkCreateBuffer(context.device, &bufferInfo, nil, &buffer) == VK_SUCCESS)
-        let createdBuffer = try #require(nonNull(buffer))
+        var nullableBuffer: VulkanNullable<VkBuffer> = VK_NULL_HANDLE
+        let createResult = context.functions.vkCreateBuffer(context.device, &bufferDescription, nil, &nullableBuffer)
+        #expect(createResult == VK_SUCCESS)
+        let buffer = try #require(nonNull(nullableBuffer))
 
         var requirements = VkMemoryRequirements()
-        context.functions.vkGetBufferMemoryRequirements(context.device, createdBuffer, &requirements)
-        let allocation = context.memory.allocate(
-            requirements,
-            for: .geometry,
-            device: context.device,
-            functions: context.functions
+        context.functions.vkGetBufferMemoryRequirements(context.device, buffer, &requirements)
+        let allocation = try #require(
+            context.memory.allocate(requirements, for: .geometry, device: context.device, functions: context.functions)
         )
 
-        let memory = try #require(allocation)
-        #expect(context.functions.vkBindBufferMemory(context.device, createdBuffer, memory.memory, 0) == VK_SUCCESS)
+        #expect(context.functions.vkBindBufferMemory(context.device, buffer, allocation.memory, 0) == VK_SUCCESS)
 
-        context.functions.vkDestroyBuffer(context.device, createdBuffer, nil)
-        VulkanMemory.free(memory, device: context.device, functions: context.functions)
+        context.functions.vkDestroyBuffer(context.device, buffer, nil)
+        VulkanMemory.free(allocation, device: context.device, functions: context.functions)
         #expect(context.withQueue { context.functions.vkQueueWaitIdle($0) } == VK_SUCCESS)
         return context.validationLog
     }
 
     /// With validation on, an invalid call is counted, so the zero counts above mean something.
     @Test func theMessengerCountsValidationErrors() throws {
-        if Self.environment("GPUCORE_VULKAN_VALIDATION") != "1" {
+        if VulkanContext.Options.environment(.validation) != "1" {
             return
         }
 
@@ -107,16 +109,16 @@ import Android
             return
         }
 
-        var bufferInfo = VkBufferCreateInfo()
-        bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO
+        var bufferDescription = VkBufferCreateInfo()
+        bufferDescription.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO
         // A size of 0 breaks VUID-VkBufferCreateInfo-size-00912.
-        bufferInfo.size = 0
-        bufferInfo.usage = VkBufferUsageFlags(VK_BUFFER_USAGE_VERTEX_BUFFER_BIT.rawValue)
+        bufferDescription.size = 0
+        bufferDescription.usage = VkBufferUsageFlags(VK_BUFFER_USAGE_VERTEX_BUFFER_BIT.rawValue)
 
         var buffer: VulkanNullable<VkBuffer> = VK_NULL_HANDLE
-        let result = context.functions.vkCreateBuffer(context.device, &bufferInfo, nil, &buffer)
-        if result == VK_SUCCESS, let createdBuffer = nonNull(buffer) {
-            context.functions.vkDestroyBuffer(context.device, createdBuffer, nil)
+        let result = context.functions.vkCreateBuffer(context.device, &bufferDescription, nil, &buffer)
+        if result == VK_SUCCESS, let buffer = nonNull(buffer) {
+            context.functions.vkDestroyBuffer(context.device, buffer, nil)
         }
 
         #expect(context.validationLog.errorCount > 0)
@@ -142,11 +144,13 @@ import Android
         let lazilyAllocated = VkMemoryPropertyFlags(VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT.rawValue)
         let hostVisible = VkMemoryPropertyFlags(VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT.rawValue)
         let hostCoherent = VkMemoryPropertyFlags(VK_MEMORY_PROPERTY_HOST_COHERENT_BIT.rawValue)
-        let memory = VulkanMemory(types: [
-            VulkanMemory.MemoryType(index: 0, flags: deviceLocal),
-            VulkanMemory.MemoryType(index: 1, flags: hostVisible | hostCoherent),
-            VulkanMemory.MemoryType(index: 2, flags: deviceLocal | lazilyAllocated),
-        ])
+        let memory = VulkanMemory(
+            types: [
+                VulkanMemory.MemoryType(index: 0, flags: deviceLocal),
+                VulkanMemory.MemoryType(index: 1, flags: hostVisible | hostCoherent),
+                VulkanMemory.MemoryType(index: 2, flags: deviceLocal | lazilyAllocated),
+            ]
+        )
 
         func pick(_ allowedTypeBits: UInt32, for use: VulkanMemory.Use) -> UInt32? {
             memory.pick(allowedTypeBits: allowedTypeBits, required: use.required, preferred: use.preferred)?.index

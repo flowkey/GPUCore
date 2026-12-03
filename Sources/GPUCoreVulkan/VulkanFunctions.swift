@@ -1,8 +1,10 @@
 #if os(Android) || os(Linux)
 import CVulkan
 
-/// The device-level entry points, looked up through `vkGetDeviceProcAddr` so calls skip the loader's dispatch. The
-/// swapchain entry points are nil when the context was made without surfaces.
+/// The device-level entry points.
+///
+/// They are looked up through `vkGetDeviceProcAddr`, so calls skip the loader's dispatch. The swapchain entry points
+/// are nil when the context was made without surfaces.
 public struct VulkanFunctions {
     public let vkDestroyDevice: PFN_vkDestroyDevice
     public let vkGetDeviceQueue: PFN_vkGetDeviceQueue
