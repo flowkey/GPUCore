@@ -13,15 +13,25 @@ import Testing
             try Test.cancel("the device can't import hardware buffers")
         }
 
+        // A conversion may only take a chroma location the format supports, and drivers support different ones.
+        let format = VK_FORMAT_G8_B8R8_2PLANE_420_UNORM
+        var formatProperties = VkFormatProperties()
+        let context = test.context
+        context.instanceFunctions.vkGetPhysicalDeviceFormatProperties(context.physicalDevice, format, &formatProperties)
+
+        let midpointSamples = VkFormatFeatureFlags(VK_FORMAT_FEATURE_MIDPOINT_CHROMA_SAMPLES_BIT.rawValue)
+        let supportsMidpoint = formatProperties.optimalTilingFeatures & midpointSamples != 0
+        let chromaLocation = supportsMidpoint ? VK_CHROMA_LOCATION_MIDPOINT : VK_CHROMA_LOCATION_COSITED_EVEN
+
         let identity = VK_COMPONENT_SWIZZLE_IDENTITY.rawValue
         let correctedFormat = VulkanHardwareBufferFormat(
-            format: VK_FORMAT_G8_B8R8_2PLANE_420_UNORM,
+            format: format,
             externalFormat: 0,
             model: VK_SAMPLER_YCBCR_MODEL_CONVERSION_YCBCR_709,
             range: VK_SAMPLER_YCBCR_RANGE_ITU_NARROW,
             swizzle: [identity, identity, identity, identity],
-            xChromaOffset: VK_CHROMA_LOCATION_MIDPOINT,
-            yChromaOffset: VK_CHROMA_LOCATION_MIDPOINT,
+            xChromaOffset: chromaLocation,
+            yChromaOffset: chromaLocation,
             filtersChromaLinearly: false
         )
 
