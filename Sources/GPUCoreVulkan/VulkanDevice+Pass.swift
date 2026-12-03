@@ -112,8 +112,7 @@ extension VulkanDevice {
         )
 
         // Mali drivers crash on a draw whose push constants were never set, so every pass starts with zeros.
-        let zeros = [UInt8](repeating: 0, count: GPUShaderInterface.maximumUniformByteCount)
-        zeros.withUnsafeBytes { setUniformBytes($0) }
+        setUniformBytes(UnsafeRawBufferPointer(start: nil, count: 0))
         setViewport(fullArea)
         setScissor(area)
     }

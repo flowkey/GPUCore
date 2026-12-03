@@ -22,25 +22,32 @@ extension VulkanDevice {
         frame?.pass?.boundByteCounts[bindingSlot] = buffer.byteCount - offset
     }
 
-    /// Sets the push constants from offset 0. A byte count that is 0, above the maximum or not a multiple of 4 is
-    /// skipped.
+    /// Pushes all `maximumUniformByteCount` bytes of the push constants, zero after `bytes`.
+    ///
+    /// An empty call zeroes them all. More bytes than the maximum are skipped.
     public func setUniformBytes(_ bytes: UnsafeRawBufferPointer) {
-        let byteCount = bytes.count
-        let byteCounts = 1 ... GPUShaderInterface.maximumUniformByteCount
-        let fits = byteCounts.contains(byteCount) && byteCount.isMultiple(of: 4)
-        guard let slot = passSlot, fits, let baseAddress = bytes.baseAddress else {
+        let byteCount = GPUShaderInterface.maximumUniformByteCount
+        guard let slot = passSlot, bytes.count <= byteCount else {
             return
         }
 
         let stages = VK_SHADER_STAGE_VERTEX_BIT.rawValue | VK_SHADER_STAGE_FRAGMENT_BIT.rawValue
-        context.functions.vkCmdPushConstants(
-            slot.commandBuffer,
-            uniformLayout,
-            VkShaderStageFlags(stages),
-            0,
-            UInt32(clamping: byteCount),
-            baseAddress
-        )
+        withUnsafeTemporaryAllocation(byteCount: byteCount, alignment: 16) { uniforms in
+            uniforms.initializeMemory(as: UInt8.self, repeating: 0)
+            uniforms.copyMemory(from: bytes)
+            guard let baseAddress = uniforms.baseAddress else {
+                return
+            }
+
+            context.functions.vkCmdPushConstants(
+                slot.commandBuffer,
+                uniformLayout,
+                VkShaderStageFlags(stages),
+                0,
+                UInt32(clamping: byteCount),
+                baseAddress
+            )
+        }
     }
 
     /// Draws, or skips a draw that reads past a vertex buffer, lacks a bound input, or has counts out of range.
