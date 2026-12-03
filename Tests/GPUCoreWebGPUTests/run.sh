@@ -16,7 +16,12 @@ for candidate in /Applications/Helium.app/Contents/MacOS/Helium \
     [ -n "$browser" ] && break
     [ -x "$candidate" ] && browser="$candidate"
 done
-[ -n "$browser" ] || { echo "No browser found: set BROWSER, or install Helium, Chrome, Chromium or Edge in /Applications, or google-chrome, chromium or chromium-browser on PATH" >&2; exit 1; }
+
+if [ ! -x "$browser" ]; then
+    echo "No browser at '$browser'. Set BROWSER to a Chromium-based browser, or install Helium, Chrome," >&2
+    echo "Chromium or Edge in /Applications, or google-chrome, chromium or chromium-browser on PATH." >&2
+    exit 1
+fi
 
 export GPUCORE_EMBEDDED=1 GPUCORE_BROWSER_TESTS=1
 swift build --swift-sdk "$sdk" --product GPUCoreWebGPUTests
