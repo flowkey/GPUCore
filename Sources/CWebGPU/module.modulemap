@@ -1,0 +1,6 @@
+// Dawn's webgpu.h, version v20260423.175430, whose struct layout the browser's WebGPU bridge reads on wasm32, and
+// `static inline` wrappers for the calls that take pointers to further structs.
+module CWebGPU [system] {
+    header "CWebGPU.h"
+    export *
+}

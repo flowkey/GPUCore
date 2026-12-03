@@ -3,8 +3,8 @@ import PackageDescription
 
 /// Whether to build for Embedded Swift, as a wasm module does.
 ///
-/// `GPUCORE_EMBEDDED=1` compiles the neutral module in Embedded mode. It leaves out the Metal and Vulkan backends,
-/// the shader plugin and the tests, which need the full Swift runtime.
+/// `GPUCORE_EMBEDDED=1` compiles the neutral and WebGPU modules in Embedded mode. It leaves out the Metal and Vulkan
+/// backends, the shader plugin and the tests, which need the full Swift runtime.
 ///
 /// The Embedded standard library is built for macOS 14 and iOS 18, so an Embedded build for an Apple host targets
 /// those.
@@ -14,6 +14,10 @@ let swiftSettings: [SwiftSetting] = isEmbedded ? [.enableExperimentalFeature("Em
 
 let embeddedTargets: [Target] = [
     .target(name: "GPUCore", swiftSettings: swiftSettings),
+    // Dawn's webgpu.h and its wrappers. Nothing is linked, because a wasm module imports the functions it calls and
+    // a native host links its own WebGPU implementation.
+    .systemLibrary(name: "CWebGPU", path: "Sources/CWebGPU"),
+    .target(name: "GPUCoreWebGPU", dependencies: ["GPUCore", "CWebGPU"], swiftSettings: swiftSettings),
 ]
 
 let runtimeTargets: [Target] = [
@@ -51,6 +55,7 @@ let runtimeTargets: [Target] = [
 
 let embeddedProducts: [Product] = [
     .library(name: "GPUCore", targets: ["GPUCore"]),
+    .library(name: "GPUCoreWebGPU", targets: ["GPUCoreWebGPU"]),
 ]
 
 let runtimeProducts: [Product] = [

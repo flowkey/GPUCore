@@ -1,0 +1,81 @@
+import CWebGPU
+import GPUCore
+
+/// Textures the host made, such as a canvas's or a tile's.
+extension WebGPUTexture {
+    /// A texture over the host's `texture`, which it takes a reference to and releases with itself. Nil when the
+    /// format isn't one this backend draws into, or a view can't be made.
+    ///
+    /// The host's texture has one level and one sample, and the WebGPU usages `usage` needs: render attachment for a
+    /// render target, and texture binding and copies for a sampled texture. The size and format are passed in, as a
+    /// browser's bridge has no calls to ask a texture for them.
+    public convenience init?(
+        borrowing texture: WGPUTexture,
+        width: Int,
+        height: Int,
+        format: GPUTextureFormat,
+        usage: GPUTextureUsage
+    ) {
+        let drawsColor = format == .rgba8Unorm || format == .bgra8Unorm
+        let isStencilTarget = format == .stencil8 && usage == .renderTarget
+        guard
+            drawsColor || isStencilTarget,
+            usage.contains(.sampled) || usage.contains(.renderTarget),
+            let webGPUFormat = format.webGPUFormat,
+            let extentWidth = UInt32(exactly: width),
+            let extentHeight = UInt32(exactly: height),
+            extentWidth > 0,
+            extentHeight > 0,
+            let view = levelView(of: texture, format: webGPUFormat, firstLevel: 0, levelCount: 1)
+        else {
+            return nil
+        }
+
+        let isRenderTarget = usage.contains(.renderTarget)
+        let attachmentView = isRenderTarget
+            ? levelView(of: texture, format: webGPUFormat, firstLevel: 0, levelCount: 1)
+            : nil
+
+        if isRenderTarget && attachmentView == nil {
+            wgpuTextureViewRelease(view)
+            return nil
+        }
+
+        let descriptor = GPUTextureDescriptor(
+            width: width,
+            height: height,
+            format: format,
+            isMipmapped: false,
+            sampleCount: 1,
+            usage: usage
+        )
+
+        wgpuTextureAddRef(texture)
+        self.init(
+            texture,
+            view: view,
+            attachmentView: attachmentView,
+            extent: WGPUExtent3D(width: extentWidth, height: extentHeight, depthOrArrayLayers: 1),
+            descriptor: descriptor
+        )
+    }
+}
+
+/// A 2D view of `levelCount` levels of `texture`, starting at `firstLevel`.
+func levelView(
+    of texture: WGPUTexture,
+    format: WGPUTextureFormat,
+    firstLevel: UInt32,
+    levelCount: UInt32
+) -> WGPUTextureView? {
+    var descriptor = WGPUTextureViewDescriptor()
+    descriptor.format = format
+    descriptor.dimension = WGPUTextureViewDimension_2D
+    descriptor.baseMipLevel = firstLevel
+    descriptor.mipLevelCount = levelCount
+    descriptor.baseArrayLayer = 0
+    descriptor.arrayLayerCount = 1
+    descriptor.aspect = WGPUTextureAspect_All
+
+    return wgpuTextureCreateView(texture, &descriptor)
+}
