@@ -45,8 +45,6 @@ public final class VulkanContext: @unchecked Sendable {
 
     let messenger: VkDebugUtilsMessengerEXT?
     let queueLock = MutexGuarded(())
-    /// The last identity handed out by `makeIdentity`.
-    let lastIdentity = MutexGuarded<UInt64>(0)
 
     public init(options: Options) throws(VulkanContextError) {
         guard let loader = VulkanLoader(libraryNames: options.loaderLibraryNames) else {
@@ -115,16 +113,6 @@ public final class VulkanContext: @unchecked Sendable {
     /// on several threads can share it.
     public func withQueue(_ body: (VkQueue) -> VkResult) -> VkResult {
         queueLock.withLock { _ in body(queue) }
-    }
-
-    /// A number no earlier call on this context returned.
-    ///
-    /// Renderers key framebuffers by the identities of their images, which recycled Vulkan handles cannot repeat.
-    public func makeIdentity() -> UInt64 {
-        lastIdentity.withLock { identity in
-            identity += 1
-            return identity
-        }
     }
 }
 

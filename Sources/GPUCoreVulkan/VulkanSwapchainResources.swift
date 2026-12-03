@@ -12,8 +12,6 @@ public struct VulkanSwapchainResources {
 
     public var images: [VkImage]
     public var views: [VkImageView]
-    /// Unique on the context, one per view, for the framebuffer cache.
-    public var identities: [UInt64]
     public var renderFinished: [VkSemaphore]
 
     public func destroy(context: VulkanContext) {

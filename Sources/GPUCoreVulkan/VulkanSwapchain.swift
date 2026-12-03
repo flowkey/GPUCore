@@ -131,7 +131,6 @@ public final class VulkanSwapchain {
             swapchain: swapchain,
             images: [],
             views: [],
-            identities: [],
             renderFinished: []
         )
 
@@ -167,7 +166,6 @@ public final class VulkanSwapchain {
 
             resources.images.append(image)
             resources.views.append(view)
-            resources.identities.append(context.makeIdentity())
             resources.renderFinished.append(semaphore)
         }
 
