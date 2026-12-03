@@ -51,8 +51,8 @@ extension MetalDeviceTests {
             frameWasSubmitted = (try? fixture.drawFrame(into: target, clearColor: Fixture.red, area: nil) {}) != nil
         }
 
-        // The action's frame may still be reading the chunk, so the chunk isn't free until that frame finishes.
         gate.signaledValue = 1
+        // The action's frame may still be reading the chunk, so the chunk isn't free until that frame finishes.
         device.waitUntilIdle()
         #expect(frameWasSubmitted)
         #expect(device.uploads.chunks.allSatisfy { $0.consumingSerial != nil })
