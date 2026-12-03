@@ -1,6 +1,7 @@
 #if canImport(Metal)
 @testable import GPUCore
 @testable import GPUCoreMetal
+import Metal
 import Testing
 
 /// The staging chunks that buffer writes and pixels go through.
@@ -36,7 +37,12 @@ extension MetalDeviceTests {
         let device = fixture.device
         let target = try #require(fixture.makeTexture(size: 2, format: .rgba8Unorm, usage: [.sampled, .renderTarget]))
         let buffer = try #require(device.makeBuffer(byteCount: 64))
-        try fixture.drawFrame(into: target, clearColor: Fixture.red, area: nil) {}
+
+        // The first frame waits for `gate`, so the action can only run inside `waitUntilIdle`.
+        let gate = try #require(device.device.makeSharedEvent())
+        try device.beginFrame()
+        device.frame?.commandBuffer.encodeWaitForEvent(gate, value: 1)
+        try device.endFrame()
 
         var frameWasSubmitted = false
         device.afterSubmittedFrames {
@@ -46,6 +52,7 @@ extension MetalDeviceTests {
         }
 
         // The action's frame may still be reading the chunk, so the chunk isn't free until that frame finishes.
+        gate.signaledValue = 1
         device.waitUntilIdle()
         #expect(frameWasSubmitted)
         #expect(device.uploads.chunks.allSatisfy { $0.consumingSerial != nil })
