@@ -7,10 +7,10 @@ extension WebGPUDevice {
     public func makePipeline(
         _ descriptor: GPUPipelineDescriptor<WebGPUShaderLibrary, WebGPUSampler>
     ) -> WebGPUPipeline? {
-        let buffers = descriptor.vertexBuffers
+        let vertexBuffers = descriptor.vertexBuffers
         guard
             let colorFormat = descriptor.colorFormat.webGPUColorFormat,
-            let vertexLayouts = Self.vertexLayouts(buffers),
+            let vertexLayouts = Self.vertexLayouts(vertexBuffers),
             descriptor.sampleCount == 1 || descriptor.sampleCount == 4,
             descriptor.textureSlots.count <= Self.maximumTextureSlotCount
         else {
@@ -36,8 +36,11 @@ extension WebGPUDevice {
             wgpuPipelineLayoutRelease(pipelineLayout)
         }
 
-        let stepModes = buffers.map { $0.stepsPerInstance ? WGPUVertexStepMode_Instance : WGPUVertexStepMode_Vertex }
-        let attributeCounts = buffers.map { $0.attributes.count }
+        let stepModes = vertexBuffers.map { vertexBuffer in
+            vertexBuffer.stepsPerInstance ? WGPUVertexStepMode_Instance : WGPUVertexStepMode_Vertex
+        }
+
+        let attributeCounts = vertexBuffers.map { $0.attributes.count }
         let colorOutput = descriptor.colorOutput
         let pipeline = CWebGPUCreateRenderPipeline(
             device,
@@ -45,7 +48,7 @@ extension WebGPUDevice {
             descriptor.library.module,
             stringView(descriptor.vertexFunction),
             stringView(descriptor.fragmentFunction),
-            buffers.count,
+            vertexBuffers.count,
             vertexLayouts.strides,
             stepModes,
             attributeCounts,
@@ -76,7 +79,7 @@ extension WebGPUDevice {
 
         return WebGPUPipeline(
             pipeline,
-            vertexBuffers: buffers,
+            vertexBuffers: vertexBuffers,
             textureLayout: textureLayout,
             fixedSamplers: descriptor.textureSlots.map { $0.fixedSampler },
             attachmentFormats: attachmentFormats
