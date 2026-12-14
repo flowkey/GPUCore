@@ -134,12 +134,45 @@ extension VulkanDevice {
         return [incoming, outgoing]
     }
 
-    /// A framebuffer of `views`, destroyed once the frame in `slot` has finished.
-    func makeFramebuffer(
+    /// The framebuffer of `views` for a pass into `target`.
+    ///
+    /// A framebuffer serves every compatible render pass, so a pass into the target alone reuses the image's. The
+    /// client may make other attachments for each pass, so a framebuffer with them goes with the frame in `slot`.
+    func framebuffer(
+        of views: [VulkanNullable<VkImageView>],
+        attachments: VulkanPassAttachments,
+        target: VulkanPassTarget,
+        renderPass: VkRenderPass,
+        slot: VulkanFrameSlot
+    ) -> VkFramebuffer? {
+        let drawsIntoTargetAlone = attachments.multisampledColor == nil && attachments.stencil == nil
+        let drawable = target.drawable
+        let keptFramebuffer = target.texture?.framebuffer
+            ?? drawable.flatMap { $0.swapchain.resources?.framebuffers[$0.imageIndex] }
+
+        if drawsIntoTargetAlone, let keptFramebuffer {
+            return keptFramebuffer
+        }
+
+        guard let framebuffer = makeFramebuffer(views, renderPass: renderPass, extent: target.imageExtent) else {
+            return nil
+        }
+
+        if !drawsIntoTargetAlone {
+            slot.framebuffers.append(framebuffer)
+        } else if let texture = target.texture {
+            texture.framebuffer = framebuffer
+        } else if let drawable {
+            drawable.swapchain.resources?.framebuffers[drawable.imageIndex] = framebuffer
+        }
+
+        return framebuffer
+    }
+
+    private func makeFramebuffer(
         _ views: [VulkanNullable<VkImageView>],
         renderPass: VkRenderPass,
-        extent: VkExtent2D,
-        slot: VulkanFrameSlot
+        extent: VkExtent2D
     ) -> VkFramebuffer? {
         var framebuffer: VulkanNullable<VkFramebuffer> = VK_NULL_HANDLE
         let result = CVulkanCreateFramebuffer(
@@ -153,12 +186,7 @@ extension VulkanDevice {
             &framebuffer
         )
 
-        guard result == VK_SUCCESS, let framebuffer = nonNull(framebuffer) else {
-            return nil
-        }
-
-        slot.framebuffers.append(framebuffer)
-        return framebuffer
+        return result == VK_SUCCESS ? nonNull(framebuffer) : nil
     }
 }
 #endif

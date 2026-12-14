@@ -44,6 +44,8 @@ public final class VulkanTexture: GPUTexture {
 
     /// The same attachment with width and height swapped, for passes into drawables turned a quarter.
     var turnedTwin: VulkanTexture?
+    /// The framebuffer of passes into this texture alone, made by the first such pass.
+    var framebuffer: VkFramebuffer?
     let aspect: VkImageAspectFlags
     let ownership: Ownership
     private let context: VulkanContext
@@ -76,7 +78,8 @@ public final class VulkanTexture: GPUTexture {
     /// A texture of an image and view someone else made and destroys, in `layout`.
     ///
     /// The image has a single sample and level. It needs `SAMPLED` and both `TRANSFER` usages to be `sampled`, and
-    /// `COLOR_ATTACHMENT` usage to be a `renderTarget`.
+    /// `COLOR_ATTACHMENT` usage to be a `renderTarget`. A render target keeps a framebuffer of the view, so the lender
+    /// destroys the view only after the texture's last reference goes.
     public convenience init(
         borrowing image: VkImage,
         view: VkImageView,
@@ -166,6 +169,10 @@ public final class VulkanTexture: GPUTexture {
     }
 
     deinit {
+        if let framebuffer {
+            context.functions.vkDestroyFramebuffer(context.device, framebuffer, nil)
+        }
+
         let memory: VkDeviceMemory
         switch ownership {
         case .owned(let ownedMemory): memory = ownedMemory

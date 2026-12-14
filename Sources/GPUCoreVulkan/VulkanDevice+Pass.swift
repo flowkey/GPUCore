@@ -60,7 +60,13 @@ extension VulkanDevice {
         let views = [colorView] + stencilViews + resolveViews
         guard
             let renderPass = renderPass(key),
-            let framebuffer = makeFramebuffer(views, renderPass: renderPass, extent: target.imageExtent, slot: slot)
+            let framebuffer = framebuffer(
+                of: views,
+                attachments: attachments,
+                target: target,
+                renderPass: renderPass,
+                slot: slot
+            )
         else {
             throw .outOfMemory
         }

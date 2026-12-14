@@ -13,6 +13,11 @@ enum VulkanFaults {
         let commandBufferCount: UInt32
     }
 
+    enum Destruction: Equatable {
+        case framebuffer(VkFramebuffer)
+        case view(VkImageView)
+    }
+
     struct State {
         var waitForFences: PFN_vkWaitForFences?
         var queueSubmit: PFN_vkQueueSubmit?
@@ -22,6 +27,9 @@ enum VulkanFaults {
         var createRenderPass: PFN_vkCreateRenderPass?
         var draw: PFN_vkCmdDraw?
         var setViewport: PFN_vkCmdSetViewport?
+        var createFramebuffer: PFN_vkCreateFramebuffer?
+        var destroyFramebuffer: PFN_vkDestroyFramebuffer?
+        var destroyImageView: PFN_vkDestroyImageView?
 
         var waitResults: [VkResult] = []
         var submitResults: [VkResult] = []
@@ -33,6 +41,8 @@ enum VulkanFaults {
         var multisampledLoadOperations: [VkAttachmentLoadOp] = []
         var drawCount = 0
         var viewports: [VkViewport] = []
+        var createdFramebuffers: [VkFramebuffer] = []
+        var destructions: [Destruction] = []
     }
 
     static let state = Mutex(State())
@@ -49,6 +59,9 @@ enum VulkanFaults {
             state.createRenderPass = functions.vkCreateRenderPass
             state.draw = functions.vkCmdDraw
             state.setViewport = functions.vkCmdSetViewport
+            state.createFramebuffer = functions.vkCreateFramebuffer
+            state.destroyFramebuffer = functions.vkDestroyFramebuffer
+            state.destroyImageView = functions.vkDestroyImageView
         }
 
         functions.vkWaitForFences = waitForFences
@@ -59,6 +72,9 @@ enum VulkanFaults {
         functions.vkCreateRenderPass = createRenderPass
         functions.vkCmdDraw = draw
         functions.vkCmdSetViewport = setViewport
+        functions.vkCreateFramebuffer = createFramebuffer
+        functions.vkDestroyFramebuffer = destroyFramebuffer
+        functions.vkDestroyImageView = destroyImageView
     }
 
     /// Returns the next injected wait result instead of waiting.
@@ -160,6 +176,37 @@ enum VulkanFaults {
         }
 
         driverSetViewport?(commandBuffer, firstViewport, viewportCount, viewportPointer)
+    }
+
+    private static let createFramebuffer: PFN_vkCreateFramebuffer = { device, description, allocator, framebuffer in
+        guard let driverCreate = state.withLock({ $0.createFramebuffer }) else {
+            return VK_ERROR_INITIALIZATION_FAILED
+        }
+
+        let result = driverCreate(device, description, allocator, framebuffer)
+        if result == VK_SUCCESS, let created = framebuffer?.pointee {
+            state.withLock { $0.createdFramebuffers.append(created) }
+        }
+
+        return result
+    }
+
+    private static let destroyFramebuffer: PFN_vkDestroyFramebuffer = { device, framebuffer, allocator in
+        let driverDestroy = state.withLock { state in
+            state.destructions.append(.framebuffer(framebuffer))
+            return state.destroyFramebuffer
+        }
+
+        driverDestroy?(device, framebuffer, allocator)
+    }
+
+    private static let destroyImageView: PFN_vkDestroyImageView = { device, view, allocator in
+        let driverDestroy = state.withLock { state in
+            state.destructions.append(.view(view))
+            return state.destroyImageView
+        }
+
+        driverDestroy?(device, view, allocator)
     }
 }
 #endif
