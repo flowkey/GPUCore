@@ -82,22 +82,7 @@ extension VulkanFaultTests {
             let frameCount = 24
             var imageIndices: Set<UInt32> = []
             for _ in 0 ..< frameCount {
-                try test.device.beginFrame()
-                let drawable = try test.device.nextDrawable(of: surface, size: GPUPixelSize(width: 64, height: 32))
-                imageIndices.insert(drawable.imageIndex)
-
-                let pass = GPURenderPass<VulkanTexture, VulkanDrawable>(
-                    target: .drawable(drawable),
-                    multisampledColor: nil,
-                    stencil: nil,
-                    clearColor: Self.red,
-                    area: nil
-                )
-
-                try test.device.beginPass(pass)
-                test.device.endPass()
-                try test.device.endFrame()
-                window.consumeLatestImage()
+                try imageIndices.insert(Self.drawFrame(into: surface, of: window, on: test))
             }
 
             let framebuffers = VulkanFaults.state.withLock { $0.createdFramebuffers }
@@ -117,6 +102,68 @@ extension VulkanFaultTests {
             try Test.cancel("an ANativeWindow exists only on Android")
             #endif
         }
+
+        /// Retired resources keep their framebuffers until their frames have finished, then destroy them first.
+        @Test func aRecreatedSwapchainDestroysItsFramebuffersBeforeItsViews() throws {
+            #if os(Android)
+            let test = try VulkanTestDevice(surfaces: true, replacingFunctions: VulkanFaults.replace)
+            let window = try #require(ImageReaderWindow(width: 64, height: 32))
+            let surface = try #require(VulkanSurface.makeAndroid(context: test.context, window: window.window))
+
+            for _ in 0 ..< 8 {
+                try Self.drawFrame(into: surface, of: window, on: test)
+            }
+
+            let swapchain = try #require(test.device.swapchains.first)
+            let retiredViews = try #require(swapchain.resources?.views)
+            let retiredFramebuffers = VulkanFaults.state.withLock { $0.createdFramebuffers }
+            swapchain.isOutOfDate = true
+            for _ in 0 ..< 8 {
+                try Self.drawFrame(into: surface, of: window, on: test)
+            }
+
+            #expect(swapchain.recreations == 2)
+            let destructions = VulkanFaults.state.withLock { $0.destructions }
+            let viewDestructions = retiredViews.map(VulkanFaults.Destruction.view)
+            let firstView = try #require(destructions.firstIndex { viewDestructions.contains($0) })
+            #expect(retiredFramebuffers.allSatisfy { destructions[..<firstView].contains(.framebuffer($0)) })
+
+            let framebuffers = VulkanFaults.state.withLock { $0.createdFramebuffers }
+            #expect(framebuffers.count > retiredFramebuffers.count)
+
+            test.device.releaseSurface(surface)
+            test.finish()
+            withExtendedLifetime(window) {}
+            #else
+            try Test.cancel("an ANativeWindow exists only on Android")
+            #endif
+        }
+
+        #if os(Android)
+        /// Clears the surface's next drawable in a frame of its own, and returns the drawable's image index.
+        @discardableResult
+        private static func drawFrame(
+            into surface: VulkanSurface,
+            of window: ImageReaderWindow,
+            on test: VulkanTestDevice
+        ) throws -> UInt32 {
+            try test.device.beginFrame()
+            let drawable = try test.device.nextDrawable(of: surface, size: GPUPixelSize(width: 64, height: 32))
+            let pass = GPURenderPass<VulkanTexture, VulkanDrawable>(
+                target: .drawable(drawable),
+                multisampledColor: nil,
+                stencil: nil,
+                clearColor: red,
+                area: nil
+            )
+
+            try test.device.beginPass(pass)
+            test.device.endPass()
+            try test.device.endFrame()
+            window.consumeLatestImage()
+            return drawable.imageIndex
+        }
+        #endif
     }
 }
 #endif
