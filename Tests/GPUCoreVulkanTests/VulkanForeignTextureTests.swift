@@ -14,19 +14,19 @@ import Testing
         test.device.acquireFromProducer(texture)
         #expect(test.device.pendingCommands.count == pendingCommandCount)
         #expect(test.device.pendingForeignReleases.isEmpty)
-        #expect(texture.lent() == nil)
+        #expect(texture.borrowed() == nil)
         test.finish()
     }
 
-    /// A frame takes a lent texture from the producer as it would the imported one.
-    @Test func aLentTextureHasTheProducerOfItsImport() throws {
+    /// A frame takes a borrowed texture from the producer as it would the imported one.
+    @Test func aBorrowedTextureHasTheProducerOfItsImport() throws {
         #if os(Android)
         let (test, buffer) = try VulkanHardwareBufferImportTests.prepare()
         let imported = try Self.makeTexture(of: buffer, on: test)
-        let lent = try #require(imported.lent())
+        let borrowed = try #require(imported.borrowed())
         let pendingCommandCount = test.device.pendingCommands.count
 
-        test.device.acquireFromProducer(lent)
+        test.device.acquireFromProducer(borrowed)
         #expect(test.device.pendingCommands.count == pendingCommandCount + 1)
         #expect(test.device.pendingForeignReleases.count == 1)
 

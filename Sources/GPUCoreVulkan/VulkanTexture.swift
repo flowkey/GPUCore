@@ -19,8 +19,8 @@ public final class VulkanTexture: GPUTexture {
         ///
         /// The view was made with the sampler's conversion, so the texture keeps the sampler alive.
         case imported(VkDeviceMemory, sampler: VulkanSampler)
-        /// Nothing, because an imported texture lent its image and view, and destroys them.
-        case lentImport(sampler: VulkanSampler)
+        /// Nothing, because an imported texture owns the image and view, and destroys them.
+        case borrowedImport(sampler: VulkanSampler)
         /// Nothing, because the image belongs to whoever lent it.
         case borrowed
     }
@@ -112,9 +112,9 @@ public final class VulkanTexture: GPUTexture {
     /// A texture of the same image and view that destroys nothing, for frames to sample while this one owns them.
     ///
     /// Frames may keep it after they have finished, so this texture can stay with whoever imported it and be destroyed
-    /// there, once the frames that sampled the lent one have finished. A frame acquires the lent texture from the
-    /// producer as it would this one. Nil unless this texture was imported from a hardware buffer.
-    public func lent() -> VulkanTexture? {
+    /// there, once the frames that sampled the borrowed one have finished. A frame acquires the borrowed texture from
+    /// the producer as it would this one. Nil unless this texture was imported from a hardware buffer.
+    public func borrowed() -> VulkanTexture? {
         guard case .imported(_, let sampler) = ownership else {
             return nil
         }
@@ -131,7 +131,7 @@ public final class VulkanTexture: GPUTexture {
         return VulkanTexture(
             image: image,
             view: view,
-            ownership: .lentImport(sampler: sampler),
+            ownership: .borrowedImport(sampler: sampler),
             descriptor: descriptor,
             vulkanFormat: vulkanFormat,
             aspect: aspect,
@@ -142,7 +142,7 @@ public final class VulkanTexture: GPUTexture {
     /// The sampler a hardware-buffer texture's view was made for, or nil for any other texture.
     var hardwareBufferSampler: VulkanSampler? {
         switch ownership {
-        case .imported(_, let sampler), .lentImport(let sampler): sampler
+        case .imported(_, let sampler), .borrowedImport(let sampler): sampler
         case .owned, .borrowed: nil
         }
     }
@@ -167,7 +167,7 @@ public final class VulkanTexture: GPUTexture {
         switch ownership {
         case .owned(let ownedMemory): memory = ownedMemory
         case .imported(let importedMemory, _): memory = importedMemory
-        case .lentImport, .borrowed: return
+        case .borrowedImport, .borrowed: return
         }
 
         context.functions.vkDestroyImageView(context.device, view, nil)

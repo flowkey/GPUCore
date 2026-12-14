@@ -8,15 +8,15 @@ import Testing
 @Suite(.serialized) struct VulkanHardwareBufferImportTests {
     /// Luma 235 over 16, with neutral chroma, reads as gray levels in the range the driver suggests.
     ///
-    /// A lent texture let go of first leaves the image, its view and its memory to the imported texture.
+    /// A borrowed texture let go of first leaves the image, its view and its memory to the imported texture.
     @Test(arguments: [false, true])
-    func anImportedHardwareBufferIsSampledThroughItsConversion(throughLentTexture: Bool) throws {
+    func anImportedHardwareBufferIsSampledThroughItsConversion(throughBorrowedTexture: Bool) throws {
         #if os(Android)
         let (test, buffer) = try Self.prepare()
         let sampler = try Self.makeConvertingSampler(for: buffer, on: test)
         let imported = try Self.importTexture(of: buffer, sampler: sampler, on: test)
-        _ = try #require(imported.lent())
-        let texture = throughLentTexture ? try #require(imported.lent()) : imported
+        _ = try #require(imported.borrowed())
+        let texture = throughBorrowedTexture ? try #require(imported.borrowed()) : imported
 
         let pipeline = try test.makeCopyPipeline(on: test.device, fixedSampler: sampler)
         let target = try test.makeColorTarget(width: 16, height: 16)
