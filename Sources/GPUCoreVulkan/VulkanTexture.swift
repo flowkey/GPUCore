@@ -114,7 +114,10 @@ public final class VulkanTexture: GPUTexture {
     /// Frames may keep it after they have finished, so this texture can stay with whoever imported it and be destroyed
     /// there, once the frames that sampled the borrowed one have finished. A frame acquires the borrowed texture from
     /// the producer as it would this one. Nil unless this texture was imported from a hardware buffer.
-    public func borrowed() -> VulkanTexture? {
+    ///
+    /// The borrowed texture shares no state with this one, so it can be sent to another isolation domain while this one
+    /// stays.
+    public func borrowed() -> sending VulkanTexture? {
         guard case .imported(_, let sampler) = ownership else {
             return nil
         }

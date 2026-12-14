@@ -4,9 +4,9 @@ import GPUCore
 
 /// A sampler, and the YCbCr conversion it applies when it samples hardware-buffer textures.
 ///
-/// The class is `@unchecked Sendable` because every stored property is set once in `init`, and Vulkan needs external
-/// synchronization of a sampler and its conversion only to destroy them, which `deinit` does after the last reference.
-public final class VulkanSampler: @unchecked Sendable {
+/// Vulkan needs external synchronization of a sampler and its conversion only to destroy them, which `deinit` does after
+/// the last reference.
+public final class VulkanSampler: Sendable {
     let sampler: VkSampler
     /// Images sampled with it need views made with the same conversion.
     let conversion: VkSamplerYcbcrConversion?
