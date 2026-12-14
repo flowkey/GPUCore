@@ -7,13 +7,16 @@ import Testing
 /// Textures sharing the memory of an `AHardwareBuffer`, as a video decoder's frames do.
 @Suite(.serialized) struct VulkanHardwareBufferImportTests {
     /// Luma 235 over 16, with neutral chroma, reads as gray levels in the range the driver suggests.
-    @Test func anImportedHardwareBufferIsSampledThroughItsConversion() throws {
+    ///
+    /// A borrowed texture let go of first leaves the image, its view and its memory to the imported texture.
+    @Test(arguments: [false, true])
+    func anImportedHardwareBufferIsSampledThroughItsConversion(throughBorrowedTexture: Bool) throws {
         #if os(Android)
         let (test, buffer) = try Self.prepare()
         let sampler = try Self.makeConvertingSampler(for: buffer, on: test)
-        let texture = try #require(
-            test.device.makeTexture(hardwareBuffer: buffer.buffer, width: 16, height: 16, sampler: sampler)
-        )
+        let imported = try Self.importTexture(of: buffer, sampler: sampler, on: test)
+        _ = try #require(imported.borrowed())
+        let texture = throughBorrowedTexture ? try #require(imported.borrowed()) : imported
 
         let pipeline = try test.makeCopyPipeline(on: test.device, fixedSampler: sampler)
         let target = try test.makeColorTarget(width: 16, height: 16)
@@ -38,7 +41,7 @@ import Testing
         let rowByteCount = 16 * 4
         #expect(Self.isClose(pixels.prefix(rowByteCount), to: top), "\(pixels.prefix(rowByteCount))")
         #expect(Self.isClose(pixels.suffix(rowByteCount), to: bottom), "\(pixels.suffix(rowByteCount))")
-        withExtendedLifetime(buffer) {}
+        withExtendedLifetime((buffer, imported)) {}
         test.finish()
         #else
         try Test.cancel("AHardwareBuffer exists only on Android")
@@ -50,9 +53,7 @@ import Testing
         #if os(Android)
         let (test, buffer) = try Self.prepare()
         let sampler = try Self.makeConvertingSampler(for: buffer, on: test)
-        let texture = try #require(
-            test.device.makeTexture(hardwareBuffer: buffer.buffer, width: 16, height: 16, sampler: sampler)
-        )
+        let texture = try Self.importTexture(of: buffer, sampler: sampler, on: test)
 
         let converting = try test.makeCopyPipeline(on: test.device, fixedSampler: sampler)
         let plain = try test.makeCopyPipeline(on: test.device, fixedSampler: nil)
@@ -109,6 +110,24 @@ import Testing
         let properties = try #require(VulkanHardwareBufferProperties(of: buffer.buffer, context: test.context))
         print("hardware buffer format: \(properties.format)")
         return try #require(test.device.makeSampler(hardwareBufferFormat: properties.format))
+    }
+
+    /// The whole of `buffer` as a texture sampled through `sampler`.
+    static func importTexture(
+        of buffer: YCbCrHardwareBuffer,
+        sampler: VulkanSampler,
+        on test: VulkanTestDevice
+    ) throws -> VulkanTexture {
+        let properties = try #require(VulkanHardwareBufferProperties(of: buffer.buffer, context: test.context))
+        return try #require(
+            test.context.makeTexture(
+                hardwareBuffer: buffer.buffer,
+                properties: properties,
+                width: 16,
+                height: 16,
+                sampler: sampler
+            )
+        )
     }
     #endif
 

@@ -2,7 +2,7 @@
 import CVulkan
 import GPUCore
 
-extension VulkanDevice {
+extension VulkanContext {
     /// A texture sharing the memory of `hardwareBuffer`, an `AHardwareBuffer *`, so no pixel is copied.
     ///
     /// It samples only through `sampler`, from `makeSampler(hardwareBufferFormat:)`, fixed into the pipeline's slot.
@@ -10,9 +10,13 @@ extension VulkanDevice {
     /// reads as RGBA, so its `format` is `rgba8Unorm`. It has no usage, because it can't be uploaded to, copied, read
     /// back or drawn into. The buffer must outlive it.
     ///
+    /// `properties` are the buffer's, which the caller has already read to choose the sampler. It needs no device, so
+    /// any thread may import, and the texture is destroyed on the thread that lets go of it last.
+    ///
     /// Nil when either size isn't positive or doesn't fit 32 bits, or Vulkan refuses the import.
     public func makeTexture(
         hardwareBuffer: OpaquePointer,
+        properties: VulkanHardwareBufferProperties,
         width: Int,
         height: Int,
         sampler: VulkanSampler
@@ -20,7 +24,6 @@ extension VulkanDevice {
         guard
             let conversion = sampler.conversion,
             let hardwareBufferFormat = sampler.hardwareBufferFormat,
-            let properties = VulkanHardwareBufferProperties(of: hardwareBuffer, context: context),
             properties.memoryTypeBits != 0,
             width > 0,
             height > 0,
@@ -30,8 +33,6 @@ extension VulkanDevice {
             return nil
         }
 
-        let functions = context.functions
-        let device = context.device
         let format = hardwareBufferFormat.format
         let imageExtent = VkExtent3D(width: imageWidth, height: imageHeight, depth: 1)
         guard let image = makeExternalImage(format: hardwareBufferFormat, extent: imageExtent) else {
@@ -68,7 +69,7 @@ extension VulkanDevice {
             descriptor: descriptor,
             vulkanFormat: format,
             aspect: VkImageAspectFlags(VK_IMAGE_ASPECT_COLOR_BIT.rawValue),
-            context: context
+            context: self
         )
     }
 
@@ -85,8 +86,8 @@ extension VulkanDevice {
         let imageDescription = Self.externalImageDescription(format: format.format, extent: extent)
         var image: VulkanNullable<VkImage> = VK_NULL_HANDLE
         let result = CVulkanCreateExternalImage(
-            context.functions.vkCreateImage,
-            context.device,
+            functions.vkCreateImage,
+            device,
             imageDescription,
             externalMemory,
             externalFormat,
@@ -134,8 +135,8 @@ extension VulkanDevice {
 
         var memory: VulkanNullable<VkDeviceMemory> = VK_NULL_HANDLE
         let result = CVulkanImportHardwareBufferMemory(
-            context.functions.vkAllocateMemory,
-            context.device,
+            functions.vkAllocateMemory,
+            device,
             allocation,
             bufferImport,
             dedicated,
@@ -170,8 +171,8 @@ extension VulkanDevice {
 
         var view: VulkanNullable<VkImageView> = VK_NULL_HANDLE
         let result = CVulkanCreateConvertingImageView(
-            context.functions.vkCreateImageView,
-            context.device,
+            functions.vkCreateImageView,
+            device,
             viewDescription,
             conversionUse,
             &view

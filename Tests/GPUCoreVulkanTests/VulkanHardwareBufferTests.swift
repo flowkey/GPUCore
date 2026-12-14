@@ -38,7 +38,7 @@ import Testing
         let sampler = try #require(test.device.makeSampler(hardwareBufferFormat: correctedFormat))
         let samplerFormat = try #require(sampler.hardwareBufferFormat)
         let extent = VkExtent3D(width: 16, height: 16, depth: 1)
-        let imageDescription = VulkanDevice.externalImageDescription(format: samplerFormat.format, extent: extent)
+        let imageDescription = VulkanContext.externalImageDescription(format: samplerFormat.format, extent: extent)
 
         #expect(samplerFormat == correctedFormat)
         #expect(imageDescription.format == correctedFormat.format)

@@ -19,6 +19,8 @@ public final class VulkanTexture: GPUTexture {
         ///
         /// The view was made with the sampler's conversion, so the texture keeps the sampler alive.
         case imported(VkDeviceMemory, sampler: VulkanSampler)
+        /// Nothing, because an imported texture owns the image and view, and destroys them.
+        case borrowedImport(sampler: VulkanSampler)
         /// Nothing, because the image belongs to whoever lent it.
         case borrowed
     }
@@ -107,22 +109,52 @@ public final class VulkanTexture: GPUTexture {
         self.layout = layout
     }
 
-    /// Whether shaders can sample it, as sampled textures and hardware-buffer textures can.
-    var isSampleable: Bool {
-        if case .imported = ownership {
-            return true
-        }
-
-        return usage.contains(.sampled)
-    }
-
-    /// The YCbCr conversion its view was made with, or nil for a view without one.
-    var conversion: VkSamplerYcbcrConversion? {
+    /// A texture of the same image and view that destroys nothing, for frames to sample while this one owns them.
+    ///
+    /// Frames may keep it after they have finished, so this texture can stay with whoever imported it and be destroyed
+    /// there, once the frames that sampled the borrowed one have finished. A frame acquires the borrowed texture from
+    /// the producer as it would this one. Nil unless this texture was imported from a hardware buffer.
+    public func borrowed() -> VulkanTexture? {
         guard case .imported(_, let sampler) = ownership else {
             return nil
         }
 
-        return sampler.conversion
+        let descriptor = GPUTextureDescriptor(
+            width: width,
+            height: height,
+            format: format,
+            isMipmapped: false,
+            sampleCount: sampleCount,
+            usage: usage
+        )
+
+        return VulkanTexture(
+            image: image,
+            view: view,
+            ownership: .borrowedImport(sampler: sampler),
+            descriptor: descriptor,
+            vulkanFormat: vulkanFormat,
+            aspect: aspect,
+            context: context
+        )
+    }
+
+    /// The sampler a hardware-buffer texture's view was made for, or nil for any other texture.
+    var hardwareBufferSampler: VulkanSampler? {
+        switch ownership {
+        case .imported(_, let sampler), .borrowedImport(let sampler): sampler
+        case .owned, .borrowed: nil
+        }
+    }
+
+    /// Whether shaders can sample it, as sampled textures and hardware-buffer textures can.
+    var isSampleable: Bool {
+        hardwareBufferSampler != nil || usage.contains(.sampled)
+    }
+
+    /// The YCbCr conversion its view was made with, or nil for a view without one.
+    var conversion: VkSamplerYcbcrConversion? {
+        hardwareBufferSampler?.conversion
     }
 
     /// The size of level 0, for copies.
@@ -135,7 +167,7 @@ public final class VulkanTexture: GPUTexture {
         switch ownership {
         case .owned(let ownedMemory): memory = ownedMemory
         case .imported(let importedMemory, _): memory = importedMemory
-        case .borrowed: return
+        case .borrowedImport, .borrowed: return
         }
 
         context.functions.vkDestroyImageView(context.device, view, nil)
