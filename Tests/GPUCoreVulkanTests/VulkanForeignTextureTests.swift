@@ -14,7 +14,29 @@ import Testing
         test.device.acquireFromProducer(texture)
         #expect(test.device.pendingCommands.count == pendingCommandCount)
         #expect(test.device.pendingForeignReleases.isEmpty)
+        #expect(texture.lent() == nil)
         test.finish()
+    }
+
+    /// A frame takes a lent texture from the producer as it would the imported one.
+    @Test func aLentTextureHasTheProducerOfItsImport() throws {
+        #if os(Android)
+        let (test, buffer) = try VulkanHardwareBufferImportTests.prepare()
+        let imported = try Self.makeTexture(of: buffer, on: test)
+        let lent = try #require(imported.lent())
+        let pendingCommandCount = test.device.pendingCommands.count
+
+        test.device.acquireFromProducer(lent)
+        #expect(test.device.pendingCommands.count == pendingCommandCount + 1)
+        #expect(test.device.pendingForeignReleases.count == 1)
+
+        try test.device.beginFrame()
+        try test.device.endFrame()
+        withExtendedLifetime((buffer, imported)) {}
+        test.finish()
+        #else
+        try Test.cancel("AHardwareBuffer exists only on Android")
+        #endif
     }
 
     @Test func aTextureIsAcquiredOnceAFrame() throws {
@@ -60,9 +82,19 @@ import Testing
         #if os(Android)
         let (test, buffer) = try VulkanHardwareBufferImportTests.prepare()
         let sampler = try VulkanHardwareBufferImportTests.makeConvertingSampler(for: buffer, on: test)
+        let properties = try #require(VulkanHardwareBufferProperties(of: buffer.buffer, context: test.context))
+        for (width, height) in [(0, 16), (16, 0)] {
+            let texture = test.context.makeTexture(
+                hardwareBuffer: buffer.buffer,
+                properties: properties,
+                width: width,
+                height: height,
+                sampler: sampler
+            )
 
-        #expect(test.device.makeTexture(hardwareBuffer: buffer.buffer, width: 0, height: 16, sampler: sampler) == nil)
-        #expect(test.device.makeTexture(hardwareBuffer: buffer.buffer, width: 16, height: 0, sampler: sampler) == nil)
+            #expect(texture == nil)
+        }
+
         withExtendedLifetime(buffer) {}
         test.finish()
         #else
@@ -73,9 +105,7 @@ import Testing
     #if os(Android)
     private static func makeTexture(of buffer: YCbCrHardwareBuffer, on test: VulkanTestDevice) throws -> VulkanTexture {
         let sampler = try VulkanHardwareBufferImportTests.makeConvertingSampler(for: buffer, on: test)
-        return try #require(
-            test.device.makeTexture(hardwareBuffer: buffer.buffer, width: 16, height: 16, sampler: sampler)
-        )
+        return try VulkanHardwareBufferImportTests.importTexture(of: buffer, sampler: sampler, on: test)
     }
     #endif
 }

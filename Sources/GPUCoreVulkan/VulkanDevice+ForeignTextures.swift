@@ -9,7 +9,7 @@ extension VulkanDevice {
     /// frame that samples the texture, once the producer has written it. The producer may write it again after
     /// `afterSubmittedFrames` runs. Only hardware-buffer textures have a producer, and each is acquired once a frame.
     public func acquireFromProducer(_ texture: VulkanTexture) {
-        guard case .imported = texture.ownership, pendingForeignReleases.allSatisfy({ $0 !== texture }) else {
+        guard texture.hardwareBufferSampler != nil, pendingForeignReleases.allSatisfy({ $0 !== texture }) else {
             return
         }
 
