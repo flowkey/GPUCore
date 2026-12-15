@@ -19,6 +19,10 @@ public final class VulkanTexture: GPUTexture {
         ///
         /// The view was made with the sampler's conversion, so the texture keeps the sampler alive.
         case imported(VkDeviceMemory, sampler: VulkanSampler)
+        /// The image, its view and its memory, for YCbCr planes uploaded to it.
+        ///
+        /// The view was made with the sampler's conversion, so the texture keeps the sampler alive.
+        case uploadedPlanes(VkDeviceMemory, sampler: VulkanSampler)
         /// Nothing, because an imported texture owns the image and view, and destroys them.
         case borrowedImport(sampler: VulkanSampler)
         /// Nothing, because the image belongs to whoever lent it.
@@ -146,18 +150,26 @@ public final class VulkanTexture: GPUTexture {
     var hardwareBufferSampler: VulkanSampler? {
         switch ownership {
         case .imported(_, let sampler), .borrowedImport(let sampler): sampler
+        case .uploadedPlanes, .owned, .borrowed: nil
+        }
+    }
+
+    /// The sampler whose conversion its view was made with, or nil for a view without one.
+    var conversionSampler: VulkanSampler? {
+        switch ownership {
+        case .imported(_, let sampler), .borrowedImport(let sampler), .uploadedPlanes(_, let sampler): sampler
         case .owned, .borrowed: nil
         }
     }
 
-    /// Whether shaders can sample it, as sampled textures and hardware-buffer textures can.
+    /// Whether shaders can sample it, as sampled textures and textures with a converting view can.
     var isSampleable: Bool {
-        hardwareBufferSampler != nil || usage.contains(.sampled)
+        conversionSampler != nil || usage.contains(.sampled)
     }
 
     /// The YCbCr conversion its view was made with, or nil for a view without one.
     var conversion: VkSamplerYcbcrConversion? {
-        hardwareBufferSampler?.conversion
+        conversionSampler?.conversion
     }
 
     /// The size of level 0, for copies.
@@ -170,6 +182,7 @@ public final class VulkanTexture: GPUTexture {
         switch ownership {
         case .owned(let ownedMemory): memory = ownedMemory
         case .imported(let importedMemory, _): memory = importedMemory
+        case .uploadedPlanes(let uploadedMemory, _): memory = uploadedMemory
         case .borrowedImport, .borrowed: return
         }
 
