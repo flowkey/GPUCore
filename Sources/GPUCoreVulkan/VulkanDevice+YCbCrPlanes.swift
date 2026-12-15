@@ -2,53 +2,6 @@
 import CVulkan
 import GPUCore
 
-extension VulkanHardwareBufferFormat {
-    /// How YCbCr planes uploaded to a texture of `format` are sampled, `format` being a multi-planar 4:2:0 format.
-    ///
-    /// Nil when the device can't import hardware buffers, which enables the conversion, or can't upload to and sample
-    /// `format` with a chroma location it supports.
-    public init?(
-        uploadedPlanesOf format: VkFormat,
-        model: VkSamplerYcbcrModelConversion,
-        range: VkSamplerYcbcrRange,
-        swizzle: [UInt32],
-        context: VulkanContext
-    ) {
-        var properties = VkFormatProperties()
-        context.instanceFunctions.vkGetPhysicalDeviceFormatProperties(context.physicalDevice, format, &properties)
-        let features = properties.optimalTilingFeatures
-        func supports(_ feature: VkFormatFeatureFlagBits) -> Bool {
-            features & VkFormatFeatureFlags(feature.rawValue) != 0
-        }
-
-        let supportsMidpoint = supports(VK_FORMAT_FEATURE_MIDPOINT_CHROMA_SAMPLES_BIT)
-        let supportsCosited = supports(VK_FORMAT_FEATURE_COSITED_CHROMA_SAMPLES_BIT)
-        guard
-            context.hardwareBuffers != nil,
-            supports(VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT),
-            supports(VK_FORMAT_FEATURE_TRANSFER_DST_BIT),
-            supportsMidpoint || supportsCosited
-        else {
-            return nil
-        }
-
-        // Video sites 4:2:0 chroma with the left luma sample and between the rows, as H.264 and HEVC default to.
-        let cosited = VK_CHROMA_LOCATION_COSITED_EVEN
-        let midpoint = VK_CHROMA_LOCATION_MIDPOINT
-
-        self.init(
-            format: format,
-            externalFormat: 0,
-            model: model,
-            range: range,
-            swizzle: swizzle,
-            xChromaOffset: supportsCosited ? cosited : midpoint,
-            yChromaOffset: supportsMidpoint ? midpoint : cosited,
-            filtersChromaLinearly: supports(VK_FORMAT_FEATURE_SAMPLED_IMAGE_YCBCR_CONVERSION_LINEAR_FILTER_BIT)
-        )
-    }
-}
-
 extension VulkanDevice {
     /// A texture of YCbCr planes, which `replacePlanes(of:with:)` uploads, sampled only through `sampler`.
     ///
@@ -82,7 +35,9 @@ extension VulkanDevice {
         let functions = context.functions
         let device = context.device
         var image: VulkanNullable<VkImage> = VK_NULL_HANDLE
-        guard functions.vkCreateImage(device, &imageDescription, nil, &image) == VK_SUCCESS, let image = nonNull(image)
+        guard
+            functions.vkCreateImage(device, &imageDescription, nil, &image) == VK_SUCCESS,
+            let image = nonNull(image)
         else {
             return nil
         }
@@ -156,8 +111,7 @@ extension VulkanDevice {
             return
         }
 
-        let usage = VkBufferUsageFlags(VK_BUFFER_USAGE_TRANSFER_SRC_BIT.rawValue)
-        let uploadBuffer = VulkanBuffer(context: context, byteCount: byteCount, usage: usage, memoryUse: .staging)
+        let uploadBuffer = planeStagingBuffer(of: texture, byteCount: byteCount)
         guard let uploadBuffer, let destination = uploadBuffer.hostAddress else {
             return
         }
@@ -196,6 +150,26 @@ extension VulkanDevice {
 
             transition(texture, to: VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, in: commandBuffer)
         }))
+    }
+
+    /// A staging buffer for the planes of `texture`, which take `byteCount` bytes, that no unfinished upload reads.
+    ///
+    /// Pending commands and unfinished frames refer to the buffers they read, so one only the texture refers to is free.
+    private func planeStagingBuffer(of texture: VulkanTexture, byteCount: Int) -> VulkanBuffer? {
+        for bufferIndex in texture.planeStagingBuffers.indices {
+            if isKnownUniquelyReferenced(&texture.planeStagingBuffers[bufferIndex]) {
+                return texture.planeStagingBuffers[bufferIndex]
+            }
+        }
+
+        let usage = VkBufferUsageFlags(VK_BUFFER_USAGE_TRANSFER_SRC_BIT.rawValue)
+        let buffer = VulkanBuffer(context: context, byteCount: byteCount, usage: usage, memoryUse: .staging)
+        // One for each frame in flight and one being filled. Any beyond these go with the frame that reads them.
+        if let buffer, texture.planeStagingBuffers.count <= Self.framesInFlight {
+            texture.planeStagingBuffers.append(buffer)
+        }
+
+        return buffer
     }
 
     /// The planes of the 4:2:0 formats planes can be uploaded to, or nil for any other format.

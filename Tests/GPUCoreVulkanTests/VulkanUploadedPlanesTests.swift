@@ -65,6 +65,50 @@ import Testing
         #endif
     }
 
+    /// Uploads wait in staging buffers of their own, and reuse them once the frames reading them have finished.
+    @Test func stagingBuffersAreReusedOnceTheirFramesFinish() throws {
+        #if os(Android)
+        let test = try VulkanTestDevice(surfaces: false)
+        let planesFormat = VulkanHardwareBufferFormat(
+            uploadedPlanesOf: VK_FORMAT_G8_B8R8_2PLANE_420_UNORM,
+            model: VK_SAMPLER_YCBCR_MODEL_CONVERSION_YCBCR_709,
+            range: VK_SAMPLER_YCBCR_RANGE_ITU_FULL,
+            swizzle: [UInt32](repeating: VK_COMPONENT_SWIZZLE_IDENTITY.rawValue, count: 4),
+            context: test.context
+        )
+
+        guard let planesFormat else {
+            try Test.cancel("the device can't sample two-plane images through a conversion")
+        }
+
+        let sampler = try #require(test.device.makeSampler(hardwareBufferFormat: planesFormat))
+        let texture = try #require(test.device.makeTexture(planesWidth: 16, height: 16, sampler: sampler))
+        let planes = [UInt8](repeating: 128, count: 16 * 16 * 3 / 2)
+        for _ in 0 ..< 3 {
+            for _ in 0 ..< 2 {
+                planes.withUnsafeBytes { test.device.replacePlanes(of: texture, with: $0) }
+            }
+
+            #expect(texture.planeStagingBuffers.count == 2)
+            try test.device.beginFrame()
+            try test.device.endFrame()
+            test.device.waitUntilIdle()
+        }
+
+        // Uploads no frame has run yet can outnumber the buffers that are kept.
+        for _ in 0 ..< 5 {
+            planes.withUnsafeBytes { test.device.replacePlanes(of: texture, with: $0) }
+        }
+
+        #expect(texture.planeStagingBuffers.count == VulkanDevice.framesInFlight + 1)
+        try test.device.beginFrame()
+        try test.device.endFrame()
+        test.finish()
+        #else
+        try Test.cancel("Converting samplers exist only on Android")
+        #endif
+    }
+
     /// Whether every pixel of `pixels` is within 8 of `color` in each channel.
     private static func isClose(_ pixels: ArraySlice<UInt8>, to color: [UInt8]) -> Bool {
         pixels.indices.allSatisfy { abs(Int(pixels[$0]) - Int(color[($0 - pixels.startIndex) % 4])) <= 8 }
