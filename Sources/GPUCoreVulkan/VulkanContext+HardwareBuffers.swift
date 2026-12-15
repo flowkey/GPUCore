@@ -146,7 +146,7 @@ extension VulkanContext {
         return result == VK_SUCCESS ? nonNull(memory) : nil
     }
 
-    private func makeConvertingView(
+    func makeConvertingView(
         of image: VkImage,
         format: VkFormat,
         conversion: VkSamplerYcbcrConversion
