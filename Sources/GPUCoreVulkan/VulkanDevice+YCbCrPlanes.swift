@@ -111,7 +111,7 @@ extension VulkanDevice {
             return
         }
 
-        let uploadBuffer = planeStagingBuffer(of: texture, byteCount: byteCount)
+        let uploadBuffer = stagingBuffer(for: texture, byteCount: byteCount)
         guard let uploadBuffer, let destination = uploadBuffer.hostAddress else {
             return
         }
@@ -150,26 +150,6 @@ extension VulkanDevice {
 
             transition(texture, to: VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, in: commandBuffer)
         }))
-    }
-
-    /// A staging buffer for the planes of `texture`, which take `byteCount` bytes, that no unfinished upload reads.
-    ///
-    /// Pending commands and unfinished frames refer to the buffers they read, so one only the texture refers to is free.
-    private func planeStagingBuffer(of texture: VulkanTexture, byteCount: Int) -> VulkanBuffer? {
-        for bufferIndex in texture.planeStagingBuffers.indices {
-            if isKnownUniquelyReferenced(&texture.planeStagingBuffers[bufferIndex]) {
-                return texture.planeStagingBuffers[bufferIndex]
-            }
-        }
-
-        let usage = VkBufferUsageFlags(VK_BUFFER_USAGE_TRANSFER_SRC_BIT.rawValue)
-        let buffer = VulkanBuffer(context: context, byteCount: byteCount, usage: usage, memoryUse: .staging)
-        // One for each frame in flight and one being filled. Any beyond these go with the frame that reads them.
-        if let buffer, texture.planeStagingBuffers.count <= Self.framesInFlight {
-            texture.planeStagingBuffers.append(buffer)
-        }
-
-        return buffer
     }
 
     /// The planes of the 4:2:0 formats planes can be uploaded to, or nil for any other format.

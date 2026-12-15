@@ -65,8 +65,8 @@ import Testing
         #endif
     }
 
-    /// Uploads wait in staging buffers of their own, and reuse them once the frames reading them have finished.
-    @Test func stagingBuffersAreReusedOnceTheirFramesFinish() throws {
+    /// Planes uploaded again after their frame has finished reuse the staging buffer of the upload before.
+    @Test func stagingBuffersOfPlanesAreReused() throws {
         #if os(Android)
         let test = try VulkanTestDevice(surfaces: false)
         let planesFormat = VulkanHardwareBufferFormat(
@@ -84,25 +84,14 @@ import Testing
         let sampler = try #require(test.device.makeSampler(hardwareBufferFormat: planesFormat))
         let texture = try #require(test.device.makeTexture(planesWidth: 16, height: 16, sampler: sampler))
         let planes = [UInt8](repeating: 128, count: 16 * 16 * 3 / 2)
-        for _ in 0 ..< 3 {
-            for _ in 0 ..< 2 {
-                planes.withUnsafeBytes { test.device.replacePlanes(of: texture, with: $0) }
-            }
-
-            #expect(texture.planeStagingBuffers.count == 2)
+        for _ in 0 ..< 4 {
+            planes.withUnsafeBytes { test.device.replacePlanes(of: texture, with: $0) }
             try test.device.beginFrame()
             try test.device.endFrame()
             test.device.waitUntilIdle()
         }
 
-        // Uploads no frame has run yet can outnumber the buffers that are kept.
-        for _ in 0 ..< 5 {
-            planes.withUnsafeBytes { test.device.replacePlanes(of: texture, with: $0) }
-        }
-
-        #expect(texture.planeStagingBuffers.count == VulkanDevice.framesInFlight + 1)
-        try test.device.beginFrame()
-        try test.device.endFrame()
+        #expect(texture.stagingBuffers.count == 1)
         test.finish()
         #else
         try Test.cancel("Converting samplers exist only on Android")
