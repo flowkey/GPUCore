@@ -21,22 +21,20 @@ extension VulkanHardwareBufferFormat {
             features & VkFormatFeatureFlags(feature.rawValue) != 0
         }
 
-        let chromaLocation = if supports(VK_FORMAT_FEATURE_MIDPOINT_CHROMA_SAMPLES_BIT) {
-            VK_CHROMA_LOCATION_MIDPOINT
-        } else if supports(VK_FORMAT_FEATURE_COSITED_CHROMA_SAMPLES_BIT) {
-            VK_CHROMA_LOCATION_COSITED_EVEN
-        } else {
-            nil as VkChromaLocation?
-        }
-
+        let supportsMidpoint = supports(VK_FORMAT_FEATURE_MIDPOINT_CHROMA_SAMPLES_BIT)
+        let supportsCosited = supports(VK_FORMAT_FEATURE_COSITED_CHROMA_SAMPLES_BIT)
         guard
             context.hardwareBuffers != nil,
             supports(VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT),
             supports(VK_FORMAT_FEATURE_TRANSFER_DST_BIT),
-            let chromaLocation
+            supportsMidpoint || supportsCosited
         else {
             return nil
         }
+
+        // Video sites 4:2:0 chroma with the left luma sample and between the rows, as H.264 and HEVC default to.
+        let cosited = VK_CHROMA_LOCATION_COSITED_EVEN
+        let midpoint = VK_CHROMA_LOCATION_MIDPOINT
 
         self.init(
             format: format,
@@ -44,8 +42,8 @@ extension VulkanHardwareBufferFormat {
             model: model,
             range: range,
             swizzle: swizzle,
-            xChromaOffset: chromaLocation,
-            yChromaOffset: chromaLocation,
+            xChromaOffset: supportsCosited ? cosited : midpoint,
+            yChromaOffset: supportsMidpoint ? midpoint : cosited,
             filtersChromaLinearly: supports(VK_FORMAT_FEATURE_SAMPLED_IMAGE_YCBCR_CONVERSION_LINEAR_FILTER_BIT)
         )
     }
@@ -54,17 +52,18 @@ extension VulkanHardwareBufferFormat {
 extension VulkanDevice {
     /// A texture of YCbCr planes, which `replacePlanes(of:with:)` uploads, sampled only through `sampler`.
     ///
-    /// `sampler` is from `makeSampler(hardwareBufferFormat:)` with a format from `init(uploadedPlanesOf:…)`, fixed into
-    /// the pipeline's slot. The texture reads as RGBA, so its `format` is `rgba8Unorm`, and it has no usage, because it
-    /// can only be uploaded to as planes and sampled.
+    /// `sampler` is from `makeSampler(hardwareBufferFormat:)` with a format from `init(uploadedPlanesOf:…)`, fixed
+    /// into the pipeline's slot. The texture reads as RGBA, so its `format` is `rgba8Unorm`, and it has no usage,
+    /// because it can only be uploaded to as planes and sampled.
     ///
     /// Nil when either size isn't positive and even, as 4:2:0 images need, or is too large, or Vulkan refuses the image
     /// or its memory.
     public func makeTexture(planesWidth width: Int, height: Int, sampler: VulkanSampler) -> VulkanTexture? {
         guard
-            let format = sampler.hardwareBufferFormat?.format,
+            let hardwareBufferFormat = sampler.hardwareBufferFormat,
+            hardwareBufferFormat.externalFormat == 0,
             let conversion = sampler.conversion,
-            Self.planeCount(of: format) != nil,
+            Self.planeCount(of: hardwareBufferFormat.format) != nil,
             width > 0,
             height > 0,
             width.isMultiple(of: 2),
@@ -75,6 +74,7 @@ extension VulkanDevice {
             return nil
         }
 
+        let format = hardwareBufferFormat.format
         let extent = VkExtent3D(width: UInt32(width), height: UInt32(height), depth: 1)
         var imageDescription = VulkanContext.externalImageDescription(format: format, extent: extent)
         imageDescription.usage |= VkImageUsageFlags(VK_IMAGE_USAGE_TRANSFER_DST_BIT.rawValue)
