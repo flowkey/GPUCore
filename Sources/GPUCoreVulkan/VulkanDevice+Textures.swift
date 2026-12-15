@@ -43,8 +43,7 @@ extension VulkanDevice {
             return
         }
 
-        let usage = VkBufferUsageFlags(VK_BUFFER_USAGE_TRANSFER_SRC_BIT.rawValue)
-        let uploadBuffer = VulkanBuffer(context: context, byteCount: byteCount, usage: usage, memoryUse: .staging)
+        let uploadBuffer = stagingBuffer(for: texture, byteCount: byteCount)
         guard let uploadBuffer, let destination = uploadBuffer.hostAddress else {
             return
         }

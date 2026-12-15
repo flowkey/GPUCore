@@ -48,8 +48,10 @@ public final class VulkanTexture: GPUTexture {
 
     /// The same attachment with width and height swapped, for passes into drawables turned a quarter.
     var turnedTwin: VulkanTexture?
-    /// The staging buffers uploads of its YCbCr planes reuse.
-    var planeStagingBuffers: [VulkanBuffer] = []
+    /// Whether anything was uploaded to it. Later uploads keep their staging buffers.
+    var hasUploads = false
+    /// The staging buffers its uploads reuse.
+    var stagingBuffers: [VulkanBuffer] = []
     let aspect: VkImageAspectFlags
     let ownership: Ownership
     private let context: VulkanContext
