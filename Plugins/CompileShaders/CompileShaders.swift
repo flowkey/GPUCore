@@ -8,6 +8,13 @@ import PackagePlugin
 @main
 struct CompileShaders: BuildToolPlugin {
     func createBuildCommands(context: PluginContext, target: Target) throws -> [Command] {
+        // A build tool plugin isn't told the destination, and on a Mac only an Android build uses Vulkan.
+        #if os(macOS)
+        guard ProcessInfo.processInfo.environment[EnvironmentVariable.androidBuild.rawValue] != nil else {
+            return []
+        }
+        #endif
+
         guard let glslc = Self.glslc() else {
             let hint = "Set \(EnvironmentVariable.glslc.rawValue), \(EnvironmentVariable.androidNDKHome.rawValue) "
                 + "or \(EnvironmentVariable.vulkanSDK.rawValue)."
@@ -105,8 +112,9 @@ struct CompileShaders: BuildToolPlugin {
     }
 }
 
-/// The environment variables the plugin reads to find `glslc`.
+/// The environment variables the plugin reads to decide whether to compile and to find `glslc`.
 private enum EnvironmentVariable: String {
+    case androidBuild = "ANDROID_BUILD"
     case glslc = "GLSLC"
     case vulkanSDK = "VULKAN_SDK"
     case path = "PATH"
